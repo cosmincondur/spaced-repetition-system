@@ -15,3 +15,6 @@
 .idea/
 .DS_Store
 !compose.local.yaml
+
+/config/reference.php
+/config/schema.json

@@ -8,11 +8,11 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final class RequestPolicy
 {
-    public function __construct(private RateLimiterFactory $factorLimiter) {}
+    public function __construct(private RateLimiterFactoryInterface $factorLimiter) {}
 
     #[AsEventListener(priority: 12)]
     public function throttle(RequestEvent $event): void

@@ -16,7 +16,7 @@ final class Version20261221000100 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->addSql(<<<'SQL'
+        $ddl = <<<'SQL'
             CREATE TABLE app_user (
                 id uuid PRIMARY KEY,
                 email varchar(255) NOT NULL UNIQUE,
@@ -82,7 +82,10 @@ final class Version20261221000100 extends AbstractMigration
             );
             CREATE INDEX by_review_time ON review(reviewed_at);
             CREATE INDEX by_review_deck ON review(deck_id_at_review);
-            SQL);
+            SQL;
+        foreach (explode(';', rtrim($ddl, ';')) as $statement) {
+            $this->addSql($statement);
+        }
     }
 
     public function down(Schema $schema): void
