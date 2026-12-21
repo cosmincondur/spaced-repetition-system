@@ -17,6 +17,7 @@ final readonly class CollectionArchive
         'card' => 'id deck_id question answer source created_at updated_at suspended_at archived_at',
         'card_tag' => 'card_id tag_id',
         'card_scheduling' => 'card_id revision due_at memory',
+        'progress_reset' => 'card_id revision reset_at previous_state',
         'review' => 'id submission_id card_id deck_id_at_review reviewed_at rating previous_state new_state algorithm revision',
     ];
 
@@ -55,7 +56,7 @@ final readonly class CollectionArchive
         }
 
         $this->db->transactional(function () use ($archive): void {
-            $this->db->executeStatement('LOCK TABLE deck, card, tag, card_tag, card_scheduling, review IN EXCLUSIVE MODE');
+            $this->db->executeStatement('LOCK TABLE deck, card, tag, card_tag, card_scheduling, review, progress_reset IN EXCLUSIVE MODE');
             if ($this->db->fetchOne('SELECT EXISTS(SELECT FROM deck UNION ALL SELECT FROM tag)')) {
                 throw new \DomainException('Restore requires an empty collection. No data was changed.');
             }
@@ -84,18 +85,27 @@ final readonly class CollectionArchive
     {
         $invalid = $this->db->fetchOne(Decks::TREE.<<<'SQL'
 
+            , changes AS (
+                SELECT card_id, revision, reviewed_at, previous_state, new_state FROM review
+                UNION ALL
+                SELECT card_id, revision, reset_at, previous_state, '{}'::jsonb FROM progress_reset
+            ), history AS (
+                SELECT *, lag(new_state) OVER w AS prior, lag(reviewed_at) OVER w AS prior_date,
+                    row_number() OVER (PARTITION BY card_id ORDER BY revision DESC) AS position
+                FROM changes WINDOW w AS (PARTITION BY card_id ORDER BY revision)
+            )
             SELECT (SELECT count(*) FROM deck) <> (SELECT count(*) FROM tree)
                 OR EXISTS (SELECT FROM card c LEFT JOIN card_scheduling s ON c.id=s.card_id WHERE s.card_id IS NULL)
                 OR EXISTS (
-                    SELECT FROM card_scheduling s LEFT JOIN LATERAL
-                        (SELECT * FROM review WHERE card_id=s.card_id ORDER BY revision DESC LIMIT 1) r ON true
+                    SELECT FROM card_scheduling s LEFT JOIN history r ON r.card_id=s.card_id AND r.position=1
                     WHERE s.memory <> coalesce(r.new_state, '{}'::jsonb) OR s.revision < r.revision
                        OR s.due_at IS DISTINCT FROM (s.memory->>'due')::timestamptz
                 )
                 OR EXISTS (
-                    SELECT FROM (SELECT *, lag(new_state) OVER w AS prior, lag(reviewed_at) OVER w AS prior_date
-                        FROM review WINDOW w AS (PARTITION BY card_id ORDER BY revision)) h
+                    SELECT FROM history h
                     WHERE h.previous_state <> coalesce(h.prior, '{}'::jsonb) OR h.reviewed_at < h.prior_date
+                )
+                OR EXISTS (SELECT FROM changes GROUP BY card_id, revision HAVING count(*) > 1
                 )
             SQL);
         if ($invalid) {
@@ -106,6 +116,8 @@ final readonly class CollectionArchive
             $old = json_decode($row['previous_state'], true, flags: JSON_THROW_ON_ERROR);
             $expected = $this->scheduler->review($old, Rating::from($row['rating']), new \DateTimeImmutable($row['reviewed_at']));
             $actual = json_decode($row['new_state'], true, flags: JSON_THROW_ON_ERROR);
+            // PostgreSQL JSON numbers do not distinguish 1.0 from 1.
+            $expected = json_decode(json_encode($expected, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
             ksort($expected);
             ksort($actual);
             if ($row['algorithm'] !== $expected['algorithm'] || $actual !== $expected) {

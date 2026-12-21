@@ -1,0 +1,20 @@
+services:
+  test-db:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_DB: recall_test
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?Generate an ephemeral test password}
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recall -d recall_test"]
+      interval: 2s
+      timeout: 4s
+      retries: 20
+  tests:
+    build: { context: ., target: test }
+    depends_on:
+      test-db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://recall:${TEST_DB_PASSWORD}@test-db:5432/recall_test

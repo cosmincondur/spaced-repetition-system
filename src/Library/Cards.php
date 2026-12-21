@@ -81,6 +81,14 @@ final readonly class Cards
         $this->db->transactional(function () use ($id, $revision, $action): void {
             $card = $this->db->fetchAssociative('SELECT * FROM card WHERE id=? FOR UPDATE', [$id]);
             $this->advanceRevision($id, $revision);
+            if ('reset' === $action) {
+                $this->db->executeStatement(<<<'SQL'
+                    INSERT INTO progress_reset(card_id, revision, previous_state)
+                    SELECT card_id, revision, memory FROM card_scheduling WHERE card_id=? AND due_at IS NOT NULL
+                    SQL, [$id]);
+                $this->db->update('card_scheduling', ['memory' => '{}', 'due_at' => null], ['card_id' => $id]);
+                return;
+            }
             if ('delete' === $action && $card['archived_at']) {
                 $this->db->delete('card', ['id' => $id]);
                 $this->db->executeStatement('DELETE FROM tag WHERE NOT EXISTS (SELECT 1 FROM card_tag WHERE tag_id=tag.id)');

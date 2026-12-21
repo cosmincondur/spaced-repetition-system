@@ -23,10 +23,11 @@ RUN composer install --no-progress --no-interaction --no-scripts
 CMD ["php", "vendor/bin/phpunit"]
 
 FROM base AS production
+COPY config/php.ini /usr/local/etc/php/conf.d/zz-recall.ini
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && composer dump-autoload --classmap-authoritative --no-dev \
     && php bin/console asset-map:compile \
-    && mkdir -p var && chown -R www-data:www-data var /data /config
+    && mkdir -p var /data /config && chmod -R a+rX /app && chown -R www-data:www-data var /data /config
 USER www-data
 EXPOSE 8080
 CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]

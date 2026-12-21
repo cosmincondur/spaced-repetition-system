@@ -31,6 +31,12 @@
     {% else %}
         <button name="action" value="{{ card.suspended_at ? 'resume' : 'suspend' }}">{{ card.suspended_at ? 'Resume' : 'Suspend' }}</button>
         <button name="action" value="archive">Archive</button>
+        {% if card.due_at %}
+            <details><summary>Reset progress</summary>
+                <p>Start again as a new card. Past reviews stay in your history.</p>
+                <button name="action" value="reset">Confirm reset</button>
+            </details>
+        {% endif %}
     {% endif %}
 </form>
 {% endif %}

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+TEST_DB_PASSWORD="$(openssl rand -hex 32)"
+export TEST_DB_PASSWORD
+test_compose() {
+    docker compose -p recall-tests -f compose.test.yaml "$@"
+}
+trap 'test_compose down' EXIT
+test_compose up --build --abort-on-container-exit --exit-code-from tests

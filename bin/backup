@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Stream the database through GPG. Keep the private key off the application host.
+set -euo pipefail
+umask 077
+: "${BACKUP_RECIPIENT:?Set the verified GPG public key fingerprint}"
+: "${BACKUP_DIRECTORY:?Set a private backup path outside the repository}"
+mkdir -p "$BACKUP_DIRECTORY"
+dest="$BACKUP_DIRECTORY/recall-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
+tmp="$(mktemp "$BACKUP_DIRECTORY/.pending.XXXXXXXX")"
+trap 'rm -f -- "$tmp"' EXIT
+docker compose exec -T db pg_dump -U recall -d recall --format=custom --no-owner --no-acl |
+    gpg --batch --encrypt --recipient "$BACKUP_RECIPIENT" >"$tmp"
+test -s "$tmp"
+ln "$tmp" "$dest"
+printf '%s\n' "$dest"
