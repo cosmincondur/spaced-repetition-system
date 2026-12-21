@@ -1,0 +1,16 @@
+/.env*
+!/.env.example
+/vendor/
+/node_modules/
+/var/
+/public/assets/
+/assets/vendor/
+/.phpunit.cache/
+*.sql
+*.dump
+*.backup
+*.local.*
+/exports/
+/backups/
+.idea/
+.DS_Store
