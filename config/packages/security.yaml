@@ -1,0 +1,40 @@
+security:
+    password_hashers:
+        App\Entity\User: auto
+    providers:
+        owner:
+            entity: { class: App\Entity\User, property: email }
+    firewalls:
+        main:
+            provider: owner
+            form_login:
+                login_path: login
+                check_path: login
+                enable_csrf: true
+                default_target_path: review
+                always_use_default_target_path: true
+            login_throttling: { max_attempts: 5, interval: '1 minute' }
+            two_factor:
+                auth_form_path: two_factor
+                time_limit: 300
+                check_path: two_factor_check
+                enable_csrf: true
+                default_target_path: review
+            logout:
+                path: logout
+                target: login
+                enable_csrf: true
+    access_control:
+        - { path: '^/(login|health|logout)$', roles: PUBLIC_ACCESS }
+        - { path: '^/2fa', roles: IS_AUTHENTICATED_2FA_IN_PROGRESS }
+        - { path: '^/', roles: IS_AUTHENTICATED_FULLY }
+
+scheb_two_factor:
+    code_reuse_cache: cache.app
+    code_reuse_default_handler: scheb_two_factor.security.listener.throw_exception_on_two_factor_code_reuse
+    totp:
+        enabled: true
+        issuer: Recall
+        template: security/factor.html.twig
+    backup_codes:
+        enabled: true

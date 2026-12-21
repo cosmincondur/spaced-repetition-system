@@ -1,0 +1,16 @@
+parameters:
+    env(TRUSTED_PROXIES): '127.0.0.1'
+    env(STUDY_TIMEZONE): 'Europe/Bucharest'
+    env(NEW_CARD_LIMIT): '10'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+    App\:
+        resource: '../src/'
+        exclude: ['../src/Entity/', '../src/Kernel.php']
+    App\Security\TotpVault:
+        arguments: ['%env(TOTP_KEY)%']
+    App\Review\StudyDay:
+        arguments: ['%env(STUDY_TIMEZONE)%', '%env(int:NEW_CARD_LIMIT)%']

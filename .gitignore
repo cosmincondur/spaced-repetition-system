@@ -14,3 +14,4 @@
 /backups/
 .idea/
 .DS_Store
+!compose.local.yaml

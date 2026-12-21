@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: recall
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random hex password}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recall -d recall"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_SECRET: ${APP_SECRET:?Generate a secret}
+      TOTP_KEY: ${TOTP_KEY:?Generate a secret}
+      DATABASE_URL: postgresql://recall:${POSTGRES_PASSWORD}@db:5432/recall
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1}
+      STUDY_TIMEZONE: ${STUDY_TIMEZONE:-Europe/Bucharest}
+      NEW_CARD_LIMIT: ${NEW_CARD_LIMIT:-10}
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/health') === 'OK' ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+volumes:
+  pgdata:

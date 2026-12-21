@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+
+final class SecurityController extends AbstractController
+{
+    #[Route('/login', name: 'login', methods: ['GET', 'POST'])]
+    public function login(AuthenticationUtils $auth): Response
+    {
+        return $this->render('security/login.html.twig', ['failed' => null !== $auth->getLastAuthenticationError()]);
+    }
+
+    #[Route('/health', name: 'health', methods: ['GET'])]
+    public function health(Connection $db): Response
+    {
+        $db->fetchOne('SELECT 1');
+        return new Response('OK');
+    }
+}

@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Scheb\TwoFactorBundle\Model\BackupCodeInterface;
+use Scheb\TwoFactorBundle\Model\Totp\TotpConfiguration;
+use Scheb\TwoFactorBundle\Model\Totp\TwoFactorInterface;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'app_user')]
+class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFactorInterface, BackupCodeInterface
+{
+    #[ORM\Id, ORM\Column(type: 'guid')]
+    private string $id;
+
+    #[ORM\Column(unique: true)]
+    private string $email;
+
+    #[ORM\Column]
+    private string $password;
+
+    #[ORM\Column]
+    private string $encryptedSeed;
+
+    /** @var list<string> */
+    #[ORM\Column(type: 'json')]
+    private array $backupCodes = [];
+
+    public ?TotpConfiguration $totp = null;
+
+    public function __construct(string $id, string $email)
+    {
+        $this->id = $id;
+        $this->email = $email;
+    }
+
+    public function getId(): string { return $this->id; }
+    public function getUserIdentifier(): string { return $this->email; }
+    public function getRoles(): array { return ['ROLE_USER']; }
+    public function getPassword(): string { return $this->password; }
+    public function changePassword(string $hash): void { $this->password = $hash; }
+    public function isTotpAuthenticationEnabled(): bool { return true; }
+    public function getTotpAuthenticationUsername(): string { return $this->email; }
+    public function getTotpAuthenticationConfiguration(): ?TotpConfiguration { return $this->totp; }
+    public function encryptedSeed(): string { return $this->encryptedSeed; }
+
+    public function enroll(string $ciphertext, array $codes): void
+    {
+        $this->encryptedSeed = $ciphertext;
+        $this->backupCodes = array_map(static fn (string $code) => hash('sha256', $code), $codes);
+    }
+
+    public function isBackupCode(string $code): bool
+    {
+        return in_array(hash('sha256', $code), $this->backupCodes, true);
+    }
+
+    public function invalidateBackupCode(string $code): void
+    {
+        $this->backupCodes = array_values(array_diff($this->backupCodes, [hash('sha256', $code)]));
+    }
+
+    public function __serialize(): array
+    {
+        return ['id' => $this->id, 'email' => $this->email, 'password' => hash('crc32c', $this->password)];
+    }
+}

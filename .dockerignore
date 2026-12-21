@@ -1,0 +1,13 @@
+.git
+.env*
+var
+vendor
+node_modules
+assets/vendor
+public/assets
+backups
+exports
+*.sql
+*.dump
+*.local.*
+.idea

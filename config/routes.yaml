@@ -1,0 +1,14 @@
+controllers:
+    resource: ../src/Controller/
+    type: attribute
+
+two_factor:
+    path: /2fa
+    defaults:
+        _controller: 'scheb_two_factor.form_controller::form'
+two_factor_check:
+    path: /2fa/check
+    methods: [POST]
+logout:
+    path: /logout
+    methods: [POST]
