@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portability;
+
+use App\Library\Decks;
+use App\Review\StudyDay;
+use App\Scheduling\{Rating, SchedulerInterface};
+use Doctrine\DBAL\Connection;
+
+final readonly class CollectionArchive
+{
+    private const TABLES = [
+        'deck' => 'id parent_id name description created_at',
+        'tag' => 'id name',
+        'card' => 'id deck_id question answer source created_at updated_at suspended_at archived_at',
+        'card_tag' => 'card_id tag_id',
+        'card_scheduling' => 'card_id revision due_at memory',
+        'review' => 'id submission_id card_id deck_id_at_review reviewed_at rating previous_state new_state algorithm revision',
+    ];
+
+    public function __construct(private Connection $db, private SchedulerInterface $scheduler, private StudyDay $day) {}
+
+    private function settings(): array
+    {
+        return ['timezone' => $this->day->timezone, 'new_card_limit' => $this->day->limit, 'day_start' => 4];
+    }
+
+    /** Read every table at the same PostgreSQL snapshot. */
+    public function export(): string
+    {
+        return $this->db->transactional(function (): string {
+            $this->db->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+            $export = [
+                'format' => 'recall', 'version' => 1, 'exported_at' => gmdate(DATE_ATOM),
+                'settings' => $this->settings(), 'scheduler' => $this->scheduler->configuration(),
+            ];
+            foreach (self::TABLES as $table => $fields) {
+                $columns = str_replace(' ', ', ', $fields);
+                $data = $this->db->fetchOne("SELECT coalesce(json_agg(r), '[]') FROM (SELECT $columns FROM $table ORDER BY 1,2) r");
+                $export[$table] = json_decode($data, false, flags: JSON_THROW_ON_ERROR);
+            }
+            return json_encode($export, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        });
+    }
+
+    public function restore(string $json): void
+    {
+        $archive = json_decode($json, false, 32, JSON_THROW_ON_ERROR);
+        if ('recall' !== ($archive->format ?? null) || 1 !== ($archive->version ?? null)
+            || (array) ($archive->scheduler ?? []) != $this->scheduler->configuration()
+            || (array) ($archive->settings ?? []) != $this->settings()) {
+            throw new \DomainException('Use a v1 Recall export with matching study settings and scheduler.');
+        }
+
+        $this->db->transactional(function () use ($archive): void {
+            $this->db->executeStatement('LOCK TABLE deck, card, tag, card_tag, card_scheduling, review IN EXCLUSIVE MODE');
+            if ($this->db->fetchOne('SELECT EXISTS(SELECT FROM deck UNION ALL SELECT FROM tag)')) {
+                throw new \DomainException('Restore requires an empty collection. No data was changed.');
+            }
+            foreach (self::TABLES as $table => $fields) {
+                $rows = $archive->$table ?? null;
+                if (!is_array($rows)) {
+                    throw new \DomainException('Missing collection data.');
+                }
+                $keys = explode(' ', $fields);
+                foreach ($rows as $row) {
+                    if (!$row instanceof \stdClass || array_diff($keys, array_keys((array) $row)) || count($keys) !== count((array) $row)) {
+                        throw new \DomainException('Invalid record structure.');
+                    }
+                }
+                $columns = implode(',', $keys);
+                $this->db->executeStatement(
+                    "INSERT INTO $table ($columns) SELECT $columns FROM json_populate_recordset(NULL::$table, ?::json)",
+                    [json_encode($rows, JSON_THROW_ON_ERROR)],
+                );
+            }
+            $this->validate();
+        });
+    }
+
+    private function validate(): void
+    {
+        $invalid = $this->db->fetchOne(Decks::TREE.<<<'SQL'
+
+            SELECT (SELECT count(*) FROM deck) <> (SELECT count(*) FROM tree)
+                OR EXISTS (SELECT FROM card c LEFT JOIN card_scheduling s ON c.id=s.card_id WHERE s.card_id IS NULL)
+                OR EXISTS (
+                    SELECT FROM card_scheduling s LEFT JOIN LATERAL
+                        (SELECT * FROM review WHERE card_id=s.card_id ORDER BY revision DESC LIMIT 1) r ON true
+                    WHERE s.memory <> coalesce(r.new_state, '{}'::jsonb) OR s.revision < r.revision
+                       OR s.due_at IS DISTINCT FROM (s.memory->>'due')::timestamptz
+                )
+                OR EXISTS (
+                    SELECT FROM (SELECT *, lag(new_state) OVER w AS prior, lag(reviewed_at) OVER w AS prior_date
+                        FROM review WINDOW w AS (PARTITION BY card_id ORDER BY revision)) h
+                    WHERE h.previous_state <> coalesce(h.prior, '{}'::jsonb) OR h.reviewed_at < h.prior_date
+                )
+            SQL);
+        if ($invalid) {
+            throw new \DomainException('Broken deck hierarchy, history or schedule.');
+        }
+
+        foreach ($this->db->iterateAssociative('SELECT * FROM review ORDER BY card_id, revision') as $row) {
+            $old = json_decode($row['previous_state'], true, flags: JSON_THROW_ON_ERROR);
+            $expected = $this->scheduler->review($old, Rating::from($row['rating']), new \DateTimeImmutable($row['reviewed_at']));
+            $actual = json_decode($row['new_state'], true, flags: JSON_THROW_ON_ERROR);
+            ksort($expected);
+            ksort($actual);
+            if ($row['algorithm'] !== $expected['algorithm'] || $actual !== $expected) {
+                throw new \DomainException('Review results do not match the saved algorithm.');
+            }
+        }
+    }
+}
