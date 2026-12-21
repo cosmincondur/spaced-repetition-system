@@ -1,0 +1,4 @@
+<div class="row mt-5">
+    {% if page > 1 %}<a class="button" href="{{ path(app.current_route,app.request.query.all|merge({page:page-1})) }}">Previous</a>{% endif %}
+    {% if more %}<a class="button" href="{{ path(app.current_route,app.request.query.all|merge({page:page+1})) }}">Next</a>{% endif %}
+</div>

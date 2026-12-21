@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+{% block body %}
+<section class="entrance">
+    <aside><img src="{{ asset('hills.svg') }}" alt=""><p>One card<br>at a time.</p></aside>
+    <div class="credentials">
+        <div class="eyebrow">Private study space</div>
+        {% block form %}{% endblock %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<div class="study stack">
+    <h1>Settings</h1>
+    <section class="panel stack">
+        <h2>Study preferences</h2>
+        <p>{{ day.limit }} new cards per day · 04:00 in {{ day.timezone }} · FSRS-6 at 90% target retention.</p>
+        <p class="muted">Your server configuration controls the time zone and daily limit.</p>
+        <button data-action="workspace#theme">Switch theme</button>
+    </section>
+    <section class="panel stack"><h2>Export collection</h2>
+        <p>Download your decks, cards, tags, scheduling data and review history as JSON. Keep this unencrypted file private.</p>
+        <form action="{{ path('export') }}" method="post" data-turbo="false">
+            <input type="hidden" name="_token" value="{{ csrf_token('export') }}">
+            <button>Download JSON</button>
+        </form>
+    </section>
+    <section class="panel stack"><h2>Restore collection</h2>
+        <p>Restore into an empty collection with matching study preferences. Use the CLI for files over 8 MiB.</p>
+        <form action="{{ path('import') }}" method="post" enctype="multipart/form-data" data-turbo="false" class="stack">
+            <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
+            <label>JSON export<input type="file" name="archive" accept=".json" required></label>
+            <button>Restore JSON</button>
+        </form>
+    </section>
+    <section class="panel"><h2>Account</h2><p>{{ app.user.userIdentifier }}</p>{% include 'security/logout.html.twig' %}</section>
+</div>
+{% endblock %}

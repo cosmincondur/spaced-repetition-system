@@ -1,0 +1,48 @@
+{% extends 'base.html.twig' %}
+{% block body %}
+<div class="study" data-controller="study" data-action="keydown@window->study#key">
+    <div class="heading">
+        <h1>Review</h1>
+        {% if decks %}
+        <form class="row" method="get" action="{{ path('review') }}">
+            <select aria-label="Deck to review" name="deck" data-action="change->study#switchDeck">
+                <option value="">All decks</option>
+                {% include 'options.html.twig' with {selected:scope} %}
+            </select>
+            <noscript><button>Study</button></noscript>
+        </form>
+        {% endif %}
+    </div>
+    {% if card %}
+    <article class="panel flashcard">
+        <div class="heading"><span class="eyebrow">{{ card.path }}</span><a href="{{ path('card_edit', {id:card.id}) }}" data-study-target="edit">Edit</a></div>
+        <div class="prose question">{{ card.question|markdown }}</div>
+        <details data-study-target="answer" data-action="toggle->study#reveal">
+            <summary class="button primary">Show answer <kbd>Space</kbd></summary>
+            <div class="eyebrow">Answer</div>
+            <div class="prose">{{ card.answer|markdown }}</div>
+            {% if card.source %}<p class="muted mt-4">Source · {{ card.source }}</p>{% endif %}
+            <form method="post" action="{{ path('rate') }}" class="grades">
+                <input type="hidden" name="_token" value="{{ csrf_token('rate') }}">
+                {% for key,value in {card:card.id,deck:scope,revision:card.revision,submission:card.submission} %}
+                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                {% for choice in card.choices %}
+                <button name="rating" value="{{ choice.value }}" data-study-target="grade" class="grade-{{ choice.value }}">
+                    {{ choice.name }}<small>{{ choice.interval }}</small>
+                </button>
+                {% endfor %}
+            </form>
+        </details>
+    </article>
+    <p class="hint">Space to reveal · 1–4 to rate · E to edit</p>
+    {% else %}
+    <section class="panel empty">
+        <img src="{{ asset('hills.svg') }}" alt="">
+        <h2>{{ decks ? 'Nothing due right now' : 'Start your collection' }}</h2>
+        <p>{{ decks ? 'New cards appear up to your daily limit. Scheduled cards return when due.' : 'Create your first deck to begin adding questions.' }}</p>
+        <a class="button primary" href="{{ decks ? path('card_edit', {deck:scope}) : path('deck_edit') }}">{{ decks ? 'Add card' : 'Create deck' }}</a>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

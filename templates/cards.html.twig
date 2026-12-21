@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+{% block title %}Cards{% endblock %}
+{% block body %}
+<div class="heading"><h1>Cards</h1><a class="button primary" href="{{ path('card_edit',{deck}) }}">+ Add card</a></div>
+<form class="filters" method="get">
+    <input aria-label="Search cards" type="search" name="q" value="{{ query }}" placeholder="Search cards…">
+    <select name="deck" aria-label="Filter by deck">
+        <option value="">All decks</option>
+        {% include 'options.html.twig' with {selected:deck} %}
+    </select>
+    <select name="status" aria-label="Filter by status">
+        {% for key,value in {'':'All active',new:'New',due:'Due',suspended:'Suspended',archived:'Archived'} %}
+        <option value="{{ key }}" {{ key == status ? 'selected' }}>{{ value }}</option>
+        {% endfor %}
+    </select>
+    <input name="tag" aria-label="Filter by tag" placeholder="Tag" value="{{ tag }}">
+    <button>Filter</button>
+</form>
+<div class="stack">
+{% for card in cards|slice(0,30) %}
+    <article class="panel">
+        <div class="heading">
+            <span class="eyebrow">{{ card.path }} · {{ card.archived_at ? 'Archived' : (card.suspended_at ? 'Suspended' : (card.due_at ? 'Scheduled' : 'New')) }}</span>
+            <a href="{{ path('card_edit',{id:card.id}) }}">Edit</a>
+        </div>
+        <div class="prose font-medium">{{ card.question|markdown }}</div>
+        <details class="mt-3"><summary>Answer</summary>
+            <div class="prose">{{ card.answer|markdown }}</div>
+            {% if card.source %}<p class="mt-3">Source · {{ card.source }}</p>{% endif %}
+        </details>
+        {% if card.tags %}<p class="muted mt-3">{{ card.tags }}</p>{% endif %}
+    </article>
+{% else %}<p>No matching cards. <a href="{{ path('cards') }}">Clear filters</a></p>{% endfor %}
+</div>
+{% include 'pager.html.twig' with {more:cards|length > 30} %}
+{% endblock %}

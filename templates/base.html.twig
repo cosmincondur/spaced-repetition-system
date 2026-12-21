@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="turbo-cache-control" content="no-cache">
+    <meta name="csp-nonce" content="{{ app.request.attributes.get('nonce') }}">
+    <title>{% block title %}Review{% endblock %} · Recall</title>
+    <link rel="icon" href="{{ asset('mark.svg') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/app.css') }}">
+    {{ importmap('app', {nonce: app.request.attributes.get('nonce')}) }}
+</head>
+{% set signed = is_granted('IS_AUTHENTICATED_FULLY') %}
+<body data-controller="workspace" data-action="keydown@window->workspace#shortcut" class="{{ signed ? '' : 'guest' }}">
+<header>
+    <a class="brand" href="{{ path(signed ? 'review' : 'login') }}"><img src="{{ asset('mark.svg') }}" width="36" height="36" alt="">Recall</a>
+    {% if signed %}
+    <nav aria-label="Main">
+        {% for route,label in {review:'Review',decks:'Decks',card_edit:'Add card',cards:'Cards',statistics:'Stats',settings:'Settings'} %}
+            <a href="{{ path(route) }}" class="nav-{{ route }}" {% if app.current_route == route %}aria-current="page"{% endif %}>
+                {% if route == 'card_edit' %}<span aria-hidden="true">+</span>{% endif %}{{ label }}
+            </a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+    <button type="button" class="theme" data-action="workspace#theme" aria-label="Switch color theme" title="Switch color theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg>
+    </button>
+</header>
+<main>
+    {% for kind, messages in app.flashes %}
+        {% for message in messages %}<p role="status" class="notice {{ kind }}">{{ message }}</p>{% endfor %}
+    {% endfor %}
+    {% block body %}{% endblock %}
+</main>
+</body>
+</html>

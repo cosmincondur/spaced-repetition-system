@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ id ? 'Edit' : 'New' }} card{% endblock %}
+{% block body %}
+<div class="study">
+<div class="heading"><h1>{{ block('title') }}</h1><a data-cancel href="{{ path('cards') }}">Cancel</a></div>
+{% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+{% if decks %}
+<form method="post" class="panel stack">
+    <input type="hidden" name="_token" value="{{ csrf_token('card') }}">
+    <input type="hidden" name="revision" value="{{ card.revision|default(0) }}">
+    <label>Deck<select name="deck_id" required>{% include 'options.html.twig' with {selected:card.deck_id} %}</select></label>
+    <label>Question<textarea name="question" placeholder="What would you like to remember?" required rows="3" autofocus>{{ card.question|default('') }}</textarea></label>
+    <label>Answer <small>Markdown and fenced code supported</small><textarea name="answer" placeholder="Write the answer in your own words…" required rows="6">{{ card.answer|default('') }}</textarea></label>
+    <label>Tags <small>Comma separated</small><input name="tags" value="{{ card.tags|default('') }}"></label>
+    <label>Source <small>Optional reference or URL</small><input name="source" value="{{ card.source|default('') }}" maxlength="1024"></label>
+    <div class="row">
+        <button class="primary">Save card</button>
+        {% if not id %}<button name="another" value="yes">Save &amp; add another</button>{% endif %}
+    </div>
+</form>
+{% if id %}
+<form class="row mt-6" action="{{ path('card_change',{id}) }}" method="post">
+    <input type="hidden" name="_token" value="{{ csrf_token('change') }}">
+    <input type="hidden" name="revision" value="{{ card.revision }}">
+    {% if card.archived_at %}
+        <button name="action" value="restore">Restore</button>
+        <details><summary>Delete permanently</summary>
+            <p>This also removes every review for this card.</p>
+            <button class="danger" name="action" value="delete">Confirm permanent deletion</button>
+        </details>
+    {% else %}
+        <button name="action" value="{{ card.suspended_at ? 'resume' : 'suspend' }}">{{ card.suspended_at ? 'Resume' : 'Suspend' }}</button>
+        <button name="action" value="archive">Archive</button>
+    {% endif %}
+</form>
+{% endif %}
+{% else %}
+    <a class="button primary" href="{{ path('deck_edit') }}">Create your first deck</a>
+{% endif %}
+</div>
+{% endblock %}

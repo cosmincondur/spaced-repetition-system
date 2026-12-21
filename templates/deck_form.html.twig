@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ id ? 'Edit' : 'New' }} deck{% endblock %}
+{% block body %}
+<div class="study">
+    <div class="heading"><h1>{{ block('title') }}</h1><a data-cancel href="{{ path('decks') }}">Cancel</a></div>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="panel stack">
+        <input type="hidden" name="_token" value="{{ csrf_token('deck') }}">
+        <label>Name<input name="name" value="{{ deck.name|default('') }}" maxlength="120" required autofocus></label>
+        <label>Parent deck<select name="parent_id">
+            <option value="">None</option>
+            {% include 'options.html.twig' with {selected:deck.parent_id, exclude:id} %}
+        </select></label>
+        <label>Description <small>Optional</small><textarea name="description" rows="3" maxlength="2000">{{ deck.description|default('') }}</textarea></label>
+        <button class="primary">Save deck</button>
+    </form>
+    {% if id %}
+    <form class="mt-5" method="post" action="{{ path('deck_delete',{id}) }}" data-turbo-confirm="Delete this empty deck?">
+        <input type="hidden" name="_token" value="{{ csrf_token('deck-delete') }}">
+        <button class="danger">Delete empty deck</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

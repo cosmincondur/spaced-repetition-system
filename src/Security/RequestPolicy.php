@@ -32,7 +32,7 @@ final class RequestPolicy
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('Cache-Control', 'private, no-store');
         $headers->set('X-Frame-Options', 'DENY');
-        $headers->set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'nonce-".$event->getRequest()->attributes->get('nonce')."'");
+        $headers->set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; style-src 'self' 'nonce-".$event->getRequest()->attributes->get('nonce')."'; script-src 'self' 'nonce-".$event->getRequest()->attributes->get('nonce')."'");
     }
 
     #[AsEventListener(priority: 100)]

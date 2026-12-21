@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+{% block title %}Statistics{% endblock %}
+{% block body %}
+<div class="heading"><h1>Statistics</h1></div>
+<div class="grid gap-3 grid-cols-2 md:grid-cols-4 mb-5">
+{% for key,label in {today:'Reviews today',due:'Due now',fresh:'New cards',total:'Total cards'} %}
+    <div class="panel"><div class="eyebrow">{{ label }}</div><h2 class="mt-2">{{ summary[key] }}</h2></div>
+{% endfor %}
+</div>
+<div class="grid gap-4 md:grid-cols-2">
+    <section class="panel"><h2>Last 14 days</h2>
+        <div class="activity">
+        {% for date,count in days %}
+            <div title="{{ date }} · {{ count }} reviews"><span>{{ count }}</span>
+                <svg role="img" aria-label="{{ date }} · {{ count }} reviews" viewBox="0 0 16 100" preserveAspectRatio="none">
+                    <rect x="1" width="14" y="{{ 100 - count*100/max(1,max(days)) }}" height="{{ count*100/max(1,max(days)) }}" rx="3" fill="currentColor"/>
+                </svg>
+                {{ date|date('d') }}
+            </div>
+        {% endfor %}
+        </div>
+    </section>
+    <section class="panel"><h2>Upcoming reviews</h2>
+        {% for row in upcoming %}<p class="line"><span>{{ row.day }}</span>{{ row.total }}</p>{% else %}<p>No scheduled cards.</p>{% endfor %}
+    </section>
+    <section class="panel md:col-span-2"><h2>Recall by deck</h2>
+        <p class="muted">Share of reviews rated Hard, Good or Easy in the deck at the time of review.</p>
+        {% for row in performance %}<p class="line"><span>{{ row.path }} · {{ row.total }} reviews</span>{{ row.recalled }}%</p>{% endfor %}
+    </section>
+    <section class="panel md:col-span-2"><h2>Review history</h2>
+        {% for row in history|slice(0,30) %}
+            <p class="line"><span>{{ row.question|slice(0,100) }}<small>{{ row.name }} · {{ row.reviewed_at|date('Y-m-d H:i',timezone) }}</small></span>{{ ratings[row.rating-1].name }}</p>
+        {% else %}<p>Your first review will appear here.</p>{% endfor %}
+        {% include 'pager.html.twig' with {more:history|length > 30} %}
+    </section>
+</div>
+{% endblock %}

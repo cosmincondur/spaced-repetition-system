@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+{% block title %}Decks{% endblock %}
+{% block body %}
+<div class="heading"><h1>Decks</h1><a class="button primary" href="{{ path('deck_edit') }}">+ New deck</a></div>
+<div class="grid md:grid-cols-2 gap-4">
+{% for item in decks %}
+    <article class="panel stack">
+        <h2><a href="{{ path('cards', {deck:item.id}) }}">{{ item.path }}</a></h2>
+        {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+        <p>{{ item.total }} cards · {{ item.fresh }} new · {{ item.due }} due</p>
+        <div class="row">
+            <a class="button" href="{{ path('review',{deck:item.id}) }}">Review</a>
+            <a href="{{ path('card_edit', {deck:item.id}) }}">Add card</a>
+            <a href="{{ path('deck_edit',{parent:item.id}) }}">Subdeck</a>
+            <a href="{{ path('deck_edit',{id:item.id}) }}">Edit</a>
+        </div>
+    </article>
+{% else %}
+    <p>Create a deck to organize questions by subject.</p>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+<form method="post" action="{{ path('logout') }}" data-turbo="false">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+    <button class="text">Sign out</button>
+</form>
