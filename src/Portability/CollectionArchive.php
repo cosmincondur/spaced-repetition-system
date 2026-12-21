@@ -6,7 +6,8 @@ namespace App\Portability;
 
 use App\Library\Decks;
 use App\Review\StudyDay;
-use App\Scheduling\{Rating, SchedulerInterface};
+use App\Scheduling\Rating;
+use App\Scheduling\SchedulerInterface;
 use Doctrine\DBAL\Connection;
 
 final readonly class CollectionArchive
@@ -21,7 +22,9 @@ final readonly class CollectionArchive
         'review' => 'id submission_id card_id deck_id_at_review reviewed_at rating previous_state new_state algorithm revision',
     ];
 
-    public function __construct(private Connection $db, private SchedulerInterface $scheduler, private StudyDay $day) {}
+    public function __construct(private Connection $db, private SchedulerInterface $scheduler, private StudyDay $day)
+    {
+    }
 
     private function settings(): array
     {
@@ -42,6 +45,7 @@ final readonly class CollectionArchive
                 $data = $this->db->fetchOne("SELECT coalesce(json_agg(r), '[]') FROM (SELECT $columns FROM $table ORDER BY 1,2) r");
                 $export[$table] = json_decode($data, false, flags: JSON_THROW_ON_ERROR);
             }
+
             return json_encode($export, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         });
     }
@@ -60,6 +64,7 @@ final readonly class CollectionArchive
             if ($this->db->fetchOne('SELECT EXISTS(SELECT FROM deck UNION ALL SELECT FROM tag)')) {
                 throw new \DomainException('Restore requires an empty collection. No data was changed.');
             }
+            $this->db->executeStatement("SET LOCAL statement_timeout = '30s'");
             foreach (self::TABLES as $table => $fields) {
                 $rows = $archive->$table ?? null;
                 if (!is_array($rows)) {
@@ -105,8 +110,7 @@ final readonly class CollectionArchive
                     SELECT FROM history h
                     WHERE h.previous_state <> coalesce(h.prior, '{}'::jsonb) OR h.reviewed_at < h.prior_date
                 )
-                OR EXISTS (SELECT FROM changes GROUP BY card_id, revision HAVING count(*) > 1
-                )
+                OR EXISTS (SELECT FROM changes GROUP BY card_id, revision HAVING count(*) > 1)
             SQL);
         if ($invalid) {
             throw new \DomainException('Broken deck hierarchy, history or schedule.');

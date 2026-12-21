@@ -18,7 +18,8 @@ final readonly class ReviewQueue
         private SchedulerInterface $scheduler,
         private StudyDay $day,
         private ClockInterface $clock,
-    ) {}
+    ) {
+    }
 
     private function canIntroduce(\DateTimeImmutable $now): bool
     {
@@ -26,6 +27,7 @@ final readonly class ReviewQueue
             "SELECT count(*) FROM review WHERE previous_state = '{}' AND reviewed_at >= ?",
             [$this->day->start($now)->format(DATE_ATOM)],
         );
+
         return $introduced < $this->day->limit;
     }
 
@@ -57,6 +59,7 @@ final readonly class ReviewQueue
             ];
         }
         $row['submission'] = Uuid::v7()->toRfc4122();
+
         return $row;
     }
 
@@ -95,6 +98,7 @@ final readonly class ReviewQueue
             $this->db->update('card_scheduling', [
                 'memory' => $json, 'revision' => $revision + 1, 'due_at' => $state['due'],
             ], ['card_id' => $card]);
+
             return true;
         });
     }

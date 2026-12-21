@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
-use PhpFsrs\{Card, Parameters, Scheduler, State};
+use PhpFsrs\Card;
+use PhpFsrs\Parameters;
 use PhpFsrs\Rating as Grade;
+use PhpFsrs\Scheduler;
+use PhpFsrs\State;
 
 final class FsrsScheduler implements SchedulerInterface
 {
@@ -14,6 +17,7 @@ final class FsrsScheduler implements SchedulerInterface
     public function configuration(): array
     {
         $parameters = Parameters::default();
+
         return [
             'id' => self::VERSION,
             'weights' => array_map($parameters->get(...), range(0, 20)),

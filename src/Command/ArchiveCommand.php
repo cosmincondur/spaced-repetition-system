@@ -7,7 +7,8 @@ namespace App\Command;
 use App\Portability\CollectionArchive;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\{InputArgument, InputInterface};
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(name: 'app:archive', description: 'Export to stdout or import from stdin')]
@@ -30,6 +31,7 @@ final class ArchiveCommand extends Command
             'import' => $this->archive->restore(stream_get_contents(STDIN)),
             default => throw new \InvalidArgumentException('Use export or import.'),
         };
+
         return Command::SUCCESS;
     }
 }

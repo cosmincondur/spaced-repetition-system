@@ -7,7 +7,8 @@ namespace App\Controller;
 use App\Portability\CollectionArchive;
 use App\Review\StudyDay;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
@@ -45,6 +46,7 @@ final class DataController extends AbstractController
         } catch (\Throwable) {
             $this->addFlash('error', 'Import failed. Check the original file and database. Nothing was imported.');
         }
+
         return $this->redirectToRoute('settings', [], 303);
     }
 }

@@ -23,6 +23,7 @@ final class Markdown extends AbstractExtension
             'max_nesting_level' => 40,
             'max_delimiters_per_line' => 500,
         ]);
+
         return (string) $converter->convert($source);
     }
 }

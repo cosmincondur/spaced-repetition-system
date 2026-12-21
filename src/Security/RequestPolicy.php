@@ -12,7 +12,9 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final class RequestPolicy
 {
-    public function __construct(private RateLimiterFactoryInterface $factorLimiter) {}
+    public function __construct(private RateLimiterFactoryInterface $factorLimiter)
+    {
+    }
 
     #[AsEventListener(priority: 12)]
     public function throttle(RequestEvent $event): void
@@ -32,7 +34,8 @@ final class RequestPolicy
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('Cache-Control', 'private, no-store');
         $headers->set('X-Frame-Options', 'DENY');
-        $headers->set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; style-src 'self' 'nonce-".$event->getRequest()->attributes->get('nonce')."'; script-src 'self' 'nonce-".$event->getRequest()->attributes->get('nonce')."'");
+        $nonce = $event->getRequest()->attributes->get('nonce');
+        $headers->set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; style-src 'self' 'nonce-{$nonce}'; script-src 'self' 'nonce-{$nonce}'");
     }
 
     #[AsEventListener(priority: 100)]

@@ -43,6 +43,7 @@ final class OwnerCommand extends Command
             $email = strtolower(trim((string) $io->ask('Email')));
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $io->error('Invalid email.');
+
                 return Command::INVALID;
             }
             $user = new User(Uuid::v7()->toRfc4122(), $email);
@@ -50,6 +51,7 @@ final class OwnerCommand extends Command
         $password = (string) $io->askHidden('New password (14–72 bytes)');
         if (strlen($password) < 14 || strlen($password) > 72 || $password !== $io->askHidden('Confirm password')) {
             $io->error('Passwords must match and meet the length requirement.');
+
             return Command::INVALID;
         }
         $user->changePassword($this->hasher->hashPassword($user, $password));
@@ -64,6 +66,7 @@ final class OwnerCommand extends Command
             $io->writeln(['Authenticator setup key (TOTP, SHA1, 6 digits, 30 seconds)', $secret, 'Store these one-time recovery codes offline:', ...$codes]);
         }
         $io->success('Owner credentials updated.');
+
         return Command::SUCCESS;
     }
 }

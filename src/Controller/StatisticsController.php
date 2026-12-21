@@ -10,7 +10,8 @@ use App\Scheduling\Rating;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Clock\ClockInterface;
-use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class StatisticsController extends AbstractController
@@ -52,6 +53,7 @@ final class StatisticsController extends AbstractController
             WHERE due_at>now() AND archived_at IS NULL AND suspended_at IS NULL
             GROUP BY 1 ORDER BY 1 LIMIT 7
             SQL, [$day->timezone]);
+
         return $this->render('statistics.html.twig', compact('summary', 'history', 'performance', 'days', 'upcoming', 'page') + [
             'timezone' => $day->timezone, 'ratings' => Rating::cases(),
         ]);

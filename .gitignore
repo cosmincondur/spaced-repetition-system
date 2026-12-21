@@ -18,3 +18,5 @@
 
 /config/reference.php
 /config/schema.json
+*.gpg
+/recall-*.json

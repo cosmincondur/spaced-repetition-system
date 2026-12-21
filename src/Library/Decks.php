@@ -19,7 +19,9 @@ final readonly class Decks
         )
         SQL;
 
-    public function __construct(private Connection $db) {}
+    public function __construct(private Connection $db)
+    {
+    }
 
     public function all(): array
     {
@@ -37,11 +39,12 @@ final readonly class Decks
 
     public function find(string $id): array
     {
-        $deck = Uuid::isValid($id) && $this->db->fetchOne('SELECT 1 FROM deck WHERE id = ?', [$id]);
+        $deck = Uuid::isValid($id) ? $this->db->fetchAssociative('SELECT * FROM deck WHERE id = ?', [$id]) : false;
         if (!$deck) {
             throw new \DomainException('Deck not found.');
         }
-        return $this->db->fetchAssociative('SELECT * FROM deck WHERE id = ?', [$id]);
+
+        return $deck;
     }
 
     public function save(?string $id, string $name, string $description, ?string $parent): void

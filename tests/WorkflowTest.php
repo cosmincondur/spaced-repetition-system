@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Entity\User;
-use App\Library\{Cards, Decks};
+use App\Library\Cards;
+use App\Library\Decks;
 use App\Portability\CollectionArchive;
-use App\Review\{ReviewQueue, StudyDay};
-use App\Scheduling\{FsrsScheduler, Rating};
+use App\Review\ReviewQueue;
+use App\Review\StudyDay;
+use App\Scheduling\FsrsScheduler;
+use App\Scheduling\Rating;
 use App\Security\TotpVault;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -114,6 +117,7 @@ final class WorkflowTest extends WebTestCase
         foreach (['One', 'Two'] as $question) {
             $this->cards->save(null, ['question' => $question, 'answer' => 'Answer', 'deck_id' => $id, 'source' => 'Book'], 'PHP, php', 0);
         }
+
         return $parent;
     }
 

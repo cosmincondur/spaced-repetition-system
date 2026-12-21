@@ -19,6 +19,7 @@ final readonly class StudyDay
     public function start(\DateTimeImmutable $now): \DateTimeImmutable
     {
         $boundary = $now->setTimezone($this->zone)->setTime(4, 0);
+
         return $boundary > $now ? $boundary->modify('-1 day') : $boundary;
     }
 }

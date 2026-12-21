@@ -22,6 +22,7 @@ final class SecurityController extends AbstractController
     public function health(Connection $db): Response
     {
         $db->fetchOne('SELECT 1');
+
         return new Response('OK');
     }
 }

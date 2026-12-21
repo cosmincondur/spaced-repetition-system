@@ -26,6 +26,7 @@ final class TotpVault
     public function encrypt(#[\SensitiveParameter] string $seed): string
     {
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+
         return base64_encode($nonce.sodium_crypto_secretbox($seed, $nonce, $this->key));
     }
 

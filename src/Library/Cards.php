@@ -17,11 +17,14 @@ final readonly class Cards
         FROM card c JOIN tree t ON t.id=c.deck_id JOIN card_scheduling s ON c.id=s.card_id
         SQL;
 
-    public function __construct(private Connection $db, private Decks $decks) {}
+    public function __construct(private Connection $db, private Decks $decks)
+    {
+    }
 
     public function find(string $id): array
     {
         $card = $this->db->fetchAssociative(Decks::TREE.self::SELECT.' WHERE c.id=?', [$id]);
+
         return $card ?: throw new \DomainException('Card not found.');
     }
 
@@ -34,6 +37,7 @@ final readonly class Cards
             'new' => 'c.archived_at IS NULL AND c.suspended_at IS NULL AND s.due_at IS NULL',
             default => 'c.archived_at IS NULL',
         };
+
         return $this->db->fetchAllAssociative(Decks::TREE.self::SELECT." WHERE $statusSql ".<<<'SQL'
             AND (:deck::uuid IS NULL OR :deck::uuid = ANY(t.ancestors))
             AND (:tag = '' OR EXISTS (SELECT 1 FROM card_tag l JOIN tag g ON g.id=l.tag_id WHERE l.card_id=c.id AND g.name=:tag))
@@ -62,11 +66,18 @@ final readonly class Cards
                 $this->advanceRevision($id, $revision);
                 $this->db->delete('card_tag', ['card_id' => $id]);
             }
+            sort($names);
             foreach ($names as $name) {
                 $tagId = $this->db->fetchOne('INSERT INTO tag(id,name) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET name=excluded.name RETURNING id', [Uuid::v7()->toRfc4122(), $name]);
                 $this->db->insert('card_tag', ['tag_id' => $tagId, 'card_id' => $id]);
             }
+            $this->removeUnusedTags();
         });
+    }
+
+    private function removeUnusedTags(): void
+    {
+        $this->db->executeStatement('DELETE FROM tag WHERE NOT EXISTS (SELECT 1 FROM card_tag WHERE tag_id=tag.id)');
     }
 
     private function advanceRevision(string $id, int $revision): void
@@ -87,11 +98,13 @@ final readonly class Cards
                     SELECT card_id, revision, memory FROM card_scheduling WHERE card_id=? AND due_at IS NOT NULL
                     SQL, [$id]);
                 $this->db->update('card_scheduling', ['memory' => '{}', 'due_at' => null], ['card_id' => $id]);
+
                 return;
             }
             if ('delete' === $action && $card['archived_at']) {
                 $this->db->delete('card', ['id' => $id]);
-                $this->db->executeStatement('DELETE FROM tag WHERE NOT EXISTS (SELECT 1 FROM card_tag WHERE tag_id=tag.id)');
+                $this->removeUnusedTags();
+
                 return;
             }
             $fields = match ($action) {

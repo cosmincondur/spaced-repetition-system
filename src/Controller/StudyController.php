@@ -8,7 +8,8 @@ use App\Library\Decks;
 use App\Review\ReviewQueue;
 use App\Scheduling\Rating;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Uid\Uuid;
@@ -23,6 +24,7 @@ final class StudyController extends AbstractController
         if ($scope && !in_array($scope, array_column($list, 'id'), true)) {
             throw $this->createNotFoundException();
         }
+
         return $this->render('review.html.twig', [
             'decks' => $list, 'scope' => $scope, 'card' => $queue->next($scope),
         ]);
@@ -42,6 +44,7 @@ final class StudyController extends AbstractController
         if (!$queue->submit($id, $data->getInt('revision', -1), $submission, $rating)) {
             $this->addFlash('info', 'This card has changed. No additional review was recorded.');
         }
+
         return $this->redirectToRoute('review', ['deck' => $data->getString('deck') ?: null], 303);
     }
 }

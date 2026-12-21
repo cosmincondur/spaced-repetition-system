@@ -39,15 +39,50 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
         $this->email = $email;
     }
 
-    public function getId(): string { return $this->id; }
-    public function getUserIdentifier(): string { return $this->email; }
-    public function getRoles(): array { return ['ROLE_USER']; }
-    public function getPassword(): string { return $this->password; }
-    public function changePassword(string $hash): void { $this->password = $hash; }
-    public function isTotpAuthenticationEnabled(): bool { return true; }
-    public function getTotpAuthenticationUsername(): string { return $this->email; }
-    public function getTotpAuthenticationConfiguration(): ?TotpConfiguration { return $this->totp; }
-    public function encryptedSeed(): string { return $this->encryptedSeed; }
+    public function getId(): string
+    {
+        return $this->id;
+    }
+
+    public function getUserIdentifier(): string
+    {
+        return $this->email;
+    }
+
+    public function getRoles(): array
+    {
+        return ['ROLE_USER'];
+    }
+
+    public function getPassword(): string
+    {
+        return $this->password;
+    }
+
+    public function changePassword(string $hash): void
+    {
+        $this->password = $hash;
+    }
+
+    public function isTotpAuthenticationEnabled(): bool
+    {
+        return true;
+    }
+
+    public function getTotpAuthenticationUsername(): string
+    {
+        return $this->email;
+    }
+
+    public function getTotpAuthenticationConfiguration(): ?TotpConfiguration
+    {
+        return $this->totp;
+    }
+
+    public function encryptedSeed(): string
+    {
+        return $this->encryptedSeed;
+    }
 
     public function enroll(string $ciphertext, array $codes): void
     {
@@ -67,6 +102,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
 
     public function __serialize(): array
     {
+        // Symfony refreshes the user from Doctrine and recognizes this password fingerprint.
+        // Never put the TOTP configuration, recovery hashes or password hash in session storage.
         return ['id' => $this->id, 'email' => $this->email, 'password' => hash('crc32c', $this->password)];
     }
 }

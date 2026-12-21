@@ -11,3 +11,8 @@ exports
 *.dump
 *.local.*
 .idea
+config/reference.php
+config/schema.json
+*.backup
+*.gpg
+recall-*.json
