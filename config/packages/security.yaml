@@ -7,11 +7,12 @@ security:
     firewalls:
         main:
             provider: owner
+            access_denied_handler: App\Security\AuthenticationRedirects
             form_login:
                 login_path: login
                 check_path: login
                 enable_csrf: true
-                default_target_path: review
+                default_target_path: two_factor
                 always_use_default_target_path: true
             login_throttling: { max_attempts: 5, interval: '1 minute' }
             two_factor:
@@ -20,6 +21,7 @@ security:
                 check_path: two_factor_check
                 enable_csrf: true
                 default_target_path: review
+                always_use_default_target_path: true
             logout:
                 path: logout
                 target: login

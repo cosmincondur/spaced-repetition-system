@@ -71,18 +71,41 @@ final class WorkflowTest extends WebTestCase
         $em->flush();
         $em->clear();
         $this->client->request('GET', '/');
-        self::assertResponseRedirects('/login');
+        self::assertResponseHeaderSame('Location', '/login');
         $this->client->followRedirect();
         $this->client->submitForm('Sign in', ['_username' => $user->getUserIdentifier(), '_password' => $password]);
-        self::assertResponseRedirects('/');
+        self::assertResponseStatusCodeSame(303);
+        self::assertResponseHeaderSame('Location', '/2fa');
         $this->client->followRedirect();
-        self::assertResponseRedirects('/2fa');
+        self::assertSelectorExists('input[name="_auth_code"]');
+
+        foreach (['/login', '/cards'] as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseHeaderSame('Location', '/2fa');
+        }
         $this->client->followRedirect();
         $this->client->submitForm('Verify', ['_auth_code' => 'invalid']);
-        self::assertResponseRedirects('/2fa');
+        self::assertResponseHeaderSame('Location', '/2fa');
         $this->client->followRedirect();
-        $this->client->submitForm('Verify', ['_auth_code' => $otp->now()]);
-        self::assertResponseRedirects('/');
+        self::assertSelectorExists('[role="alert"]');
+        $form = $this->client->getCrawler()->selectButton('Verify')->form(['_auth_code' => $otp->now()]);
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(303);
+        self::assertResponseHeaderSame('Location', '/');
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('nav');
+
+        // Retrying the old form should return the signed-in owner to the study page.
+        $this->client->submit($form);
+        self::assertResponseRedirects('/', 303);
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        foreach (['/login', '/2fa'] as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseRedirects('/');
+        }
+
         $this->client->request('GET', '/decks/edit');
         $this->client->submitForm('Save deck', ['name' => 'PHP']);
         self::assertResponseRedirects('/decks', 303);
@@ -103,7 +126,9 @@ final class WorkflowTest extends WebTestCase
         self::assertCount(1, $this->decks->all());
         $this->client->request('GET', '/settings');
         $this->client->submitForm('Sign out');
-        self::assertResponseRedirects();
+        self::assertResponseHeaderSame('Location', '/login');
+        $this->client->submit($form);
+        self::assertResponseRedirects('/login');
         $this->client->request('GET', '/cards');
         self::assertResponseRedirects('/login');
     }

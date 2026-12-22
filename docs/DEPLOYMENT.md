@@ -11,6 +11,12 @@
 7. Run `php bin/console app:owner` once in a **private interactive shell**, never a logged deploy hook. Store enrollment material privately and test a sign-in. Password changes also use app:owner. With the original TOTP_KEY available, app:owner --reset-2fa rotates the seed and recovery codes.
 8. Verify HTTPS redirects, Secure and HttpOnly session cookies, anonymous redirects to login, second-factor enforcement, logout and the full synthetic acceptance scenario. Confirm a second device sees the next card. Complete a backup and restoration drill before storing personal data.
 
+## Sign-in checks after deployment
+
+In a fresh private window, open the HTTPS site and sign in once. In the browser's Network panel, expect `POST /login` to return 303 with `Location: /2fa`, then `POST /2fa/check` to return 303 with `Location: /`. Both destinations should load with 200 without a manual refresh. Keep request bodies, cookies and verification codes private.
+
+If the page stalls or the console reports a blocked form redirect, check the deployed revision and the proxy settings in step 4. A proxy that Symfony does not recognize can make the app see HTTP behind public HTTPS. Verify that the session cookie has the Secure flag and that the proxy supplies the real client IP for throttling. Keep the same-origin form policy enabled. If a submission was interrupted, reopen `/` in the same window before entering another code. Each recovery code works only once.
+
 ## Backup policy
 
 Target a maximum 24 hours of data loss and a two-hour restore. Validate these objectives on the actual VPS. Schedule a daily custom PostgreSQL dump. Encrypt before off-host transfer and keep the decryption key separately. Keep 14 daily, 8 weekly and 12 monthly copies on infrastructure under your control. Monitor job failures and backup age. A Docker volume on the same host is not a backup.

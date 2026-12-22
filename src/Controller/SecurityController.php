@@ -15,6 +15,13 @@ final class SecurityController extends AbstractController
     #[Route('/login', name: 'login', methods: ['GET', 'POST'])]
     public function login(AuthenticationUtils $auth): Response
     {
+        if ($this->isGranted('IS_AUTHENTICATED_2FA_IN_PROGRESS')) {
+            return $this->redirectToRoute('two_factor');
+        }
+        if ($this->isGranted('IS_AUTHENTICATED_FULLY')) {
+            return $this->redirectToRoute('review');
+        }
+
         return $this->render('security/login.html.twig', ['failed' => null !== $auth->getLastAuthenticationError()]);
     }
 
