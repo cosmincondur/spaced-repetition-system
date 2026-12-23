@@ -8,7 +8,9 @@ Start with the Docker instructions in the README. A rebuild is required after so
 ./bin/test
 ```
 
-This uses a separate Compose project and a temporary PostgreSQL 18 database. Tests generate private keys in memory and create an isolated schema per case using both migrations. The integration suite rejects databases whose names do not end in _test. Never use real credentials, production URLs or personal learning records in tests.
+GitHub Actions runs the Compose configuration checks and this suite on pushes and pull requests, then starts the production image, verifies the FrankenPHP process and requests the login form with simulated HTTPS proxy headers. The suite covers login and CSRF, IP and owner throttling, failure logs, recovery codes, owner reset after key loss, permanent deletion and v1 export and restore through HTTP and the CLI.
+
+The test script uses a separate Compose project and a temporary PostgreSQL 18 database. Tests generate private keys in memory and create an isolated schema per case using both migrations. The integration suite rejects databases whose names do not end in _test. Never use real credentials, production URLs or personal learning records in tests.
 
 For native development use PHP 8.6 with pdo_pgsql, sodium, intl, mbstring, XML and zip, Composer 2, Node 24, npm and an isolated PostgreSQL 18 database. Supply APP_SECRET and TOTP_KEY as independent random 32-byte hex strings, APP_ENV=dev and DATABASE_URL through the shell. Symfony reads process environment variables directly. Compose .env interpolation is separate.
 

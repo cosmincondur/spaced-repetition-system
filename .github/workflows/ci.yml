@@ -1,0 +1,38 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Compose configuration
+        run: |
+          ./bin/setup-env
+          docker compose -f compose.yaml -f compose.local.yaml config --quiet
+          if TRUSTED_PROXIES='' docker compose config --quiet 2>/dev/null; then
+            echo "Compose accepted an empty TRUSTED_PROXIES"
+            exit 1
+          fi
+      - name: Run unit, PostgreSQL and HTTP tests
+        run: ./bin/test
+      - name: Serve the production login page with FrankenPHP
+        run: |
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 120
+          docker compose top app | grep -F 'frankenphp run'
+          docker compose exec -T app php -r '
+            $context = stream_context_create(["http" => ["header" => [
+                "X-Forwarded-Proto: https",
+                "X-Forwarded-For: 192.0.2.24",
+            ]]]);
+            $page = file_get_contents("http://127.0.0.1:8080/login", false, $context);
+            exit(is_string($page) && str_contains($page, "name=\"_csrf_token\"") ? 0 : 1);
+          '
