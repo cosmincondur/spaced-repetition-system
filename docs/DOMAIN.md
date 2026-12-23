@@ -23,6 +23,8 @@ Statistics count individual ratings, including relearning. Recall is the share r
 
 The root object has format "recall", integer version 1, exported_at, settings, scheduler and arrays named deck, tag, card, card_tag, card_scheduling, review and progress_reset. See CollectionArchive::TABLES for the exact fields and the migrations for types. UUIDs remain strings. Timestamps have offsets. State snapshots are JSON objects. The scheduler object includes all weights, parameters and a stable identifier. Identity, sessions, deployment secrets and authentication data are excluded.
 
+Web and CLI exports stream the same v1 document. PostgreSQL cursors read bounded batches in a single repeatable-read snapshot. Whitespace and numeric spelling can differ from older exports. Compare parsed records and ignore exported_at when checking a round trip. A failed transfer can leave a truncated file. Check the command status and verify a restore before relying on an export.
+
 Restore supports an empty collection with matching server study settings and scheduler. It preserves UUIDs and applies constraints inside one transaction. Validation checks tree coverage, every schedule, review and reset continuity, chronology, previous and current states, due times, and recalculates each outcome. Invalid data rolls back. The archive has no authenticity signature. Only import trusted exports.
 
 Use a new format version and an explicit compatibility reader for incompatible schema changes. Preserve support for old algorithm presets before changing calculations. Keep an export and database dump from before any migration.

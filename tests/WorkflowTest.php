@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use App\Command\ArchiveCommand;
 use App\Entity\User;
 use App\Library\Cards;
 use App\Library\Decks;
@@ -15,10 +16,17 @@ use App\Scheduling\Rating;
 use App\Security\TotpVault;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Monolog\Handler\TestHandler;
 use OTPHP\TOTP;
+use PHPUnit\Framework\Attributes\WithEnvironmentVariable;
+use Scheb\TwoFactorBundle\Security\Authentication\Exception\InvalidTwoFactorCodeException;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
+use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Uid\Uuid;
 
 final class WorkflowTest extends WebTestCase
@@ -28,11 +36,14 @@ final class WorkflowTest extends WebTestCase
     private string $schema;
     private Decks $decks;
     private Cards $cards;
+    private TestHandler $log;
 
     protected function setUp(): void
     {
         $this->client = self::createClient();
         $this->client->disableReboot();
+        self::getContainer()->get('cache.rate_limiter')->clear();
+        self::getContainer()->get('app.auth_logger')->setHandlers([$this->log = new TestHandler()]);
         $this->db = self::getContainer()->get(Connection::class);
         self::assertStringEndsWith('_test', $this->db->fetchOne('SELECT current_database()'), 'Use a separate, migrated *_test database.');
         $this->schema = 'fixture_'.bin2hex(random_bytes(8));
@@ -59,17 +70,195 @@ final class WorkflowTest extends WebTestCase
         parent::tearDown();
     }
 
-    public function testPrivateLoginWithTotpAndStudy(): void
+    private function owner(array $codes = []): array
     {
         $otp = TOTP::create();
         $password = bin2hex(random_bytes(16));
         $user = new User(Uuid::v7()->toRfc4122(), 'owner@example.invalid');
         $user->changePassword(password_hash($password, PASSWORD_DEFAULT));
-        $user->enroll(self::getContainer()->get(TotpVault::class)->encrypt($otp->getSecret()), []);
+        $user->enroll(self::getContainer()->get(TotpVault::class)->encrypt($otp->getSecret()), $codes);
         $em = self::getContainer()->get(EntityManagerInterface::class);
         $em->persist($user);
         $em->flush();
         $em->clear();
+
+        return [$user, $password, $otp];
+    }
+
+    private function startLogin(string $password): void
+    {
+        $this->client->request('GET', '/login');
+        $this->client->submitForm('Sign in', ['_username' => 'owner@example.invalid', '_password' => $password]);
+        self::assertResponseRedirects('/2fa', 303);
+        $this->client->followRedirect();
+    }
+
+    #[WithEnvironmentVariable('REQUIRE_HTTPS_PROXY', '1')]
+    #[WithEnvironmentVariable('TRUSTED_PROXIES', '192.0.2.10')]
+    public function testHttpsProxyRequiredBeforeAuthentication(): void
+    {
+        $this->client->request('GET', '/health');
+        self::assertResponseIsSuccessful();
+        $server = [
+            'REMOTE_ADDR' => '192.0.2.10',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_FOR' => '198.51.100.34',
+        ];
+        foreach ([
+            ['REMOTE_ADDR' => '192.0.2.11'],
+            ['HTTP_X_FORWARDED_PROTO' => 'http'],
+            ['HTTP_X_FORWARDED_FOR' => ''],
+        ] as $invalid) {
+            $this->client->request('POST', '/login', server: $invalid + $server);
+            self::assertResponseStatusCodeSame(503);
+            self::assertResponseNotHasHeader('Set-Cookie');
+        }
+        self::assertSame(['peer' => '192.0.2.11'], $this->log->getRecords()[0]->context);
+        $this->client->request('GET', '/login', server: $server);
+        self::assertResponseIsSuccessful();
+        self::assertTrue($this->client->getRequest()->isSecure());
+        self::assertSame('198.51.100.34', $this->client->getRequest()->getClientIp());
+    }
+
+    public function testAnonymousLoginAndFailureLogging(): void
+    {
+        $this->client->request('GET', '/login');
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->client->getRequest()->getSession()->isStarted());
+        self::assertResponseNotHasHeader('Set-Cookie');
+        self::assertStringNotContainsString('ga.jspm.io', $this->client->getResponse()->getContent());
+
+        $details = ['_username' => 'owner@example.invalid', '_password' => 'never-log-this'];
+        $this->client->submitForm('Sign in', $details, 'POST', ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
+        self::assertResponseRedirects('/login');
+        self::assertSame(InvalidCsrfTokenException::class, $this->log->getRecords()[0]->context['reason']);
+        $this->client->followRedirect();
+        $this->client->submitForm('Sign in', $details);
+        self::assertResponseRedirects('/login');
+        $record = $this->log->getRecords()[1];
+        self::assertSame('password', $record->context['stage']);
+        self::assertNotSame(InvalidCsrfTokenException::class, $record->context['reason']);
+        foreach ($details as $value) {
+            self::assertStringNotContainsString($value, json_encode($record, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function testFactorLimitFollowsOwnerAcrossAddresses(): void
+    {
+        [, $password] = $this->owner(['single-use-code']);
+        $this->startLogin($password);
+        for ($i = 1; $i <= 11; ++$i) {
+            if (11 === $i) {
+                $this->client->getCookieJar()->clear();
+                $this->startLogin($password);
+            }
+            $code = 11 === $i ? 'single-use-code' : 'incorrect-code';
+            $this->client->submitForm('Verify', ['_auth_code' => $code], 'POST', ['REMOTE_ADDR' => "192.0.2.$i"]);
+            self::assertResponseRedirects('/2fa');
+            $this->client->followRedirect();
+        }
+        $records = $this->log->getRecords();
+        self::assertCount(11, $records);
+        self::assertSame(InvalidTwoFactorCodeException::class, $records[9]->context['reason']);
+        self::assertSame(TooManyLoginAttemptsAuthenticationException::class, $records[10]->context['reason']);
+        self::assertSame('2fa', $records[10]->context['stage']);
+        self::assertSame('192.0.2.11', $records[10]->context['ip']);
+        self::assertStringNotContainsString('single-use-code', json_encode($records, JSON_THROW_ON_ERROR));
+        self::assertSame(1, $this->db->fetchOne('SELECT json_array_length(backup_codes) FROM app_user'));
+    }
+
+    public function testAnonymousFactorPostsOnlyConsumeIpLimit(): void
+    {
+        [, $password] = $this->owner(['one-use']);
+        for ($i = 0; $i < 8; ++$i) {
+            $this->client->request('POST', '/2fa/check', server: ['REMOTE_ADDR' => '192.0.2.43']);
+            self::assertResponseRedirects('/login');
+        }
+        for ($i = 0; $i < 9; ++$i) {
+            $this->client->request('POST', '/2fa/check', server: ['REMOTE_ADDR' => '192.0.2.42']);
+        }
+        self::assertResponseStatusCodeSame(429);
+        self::assertSame('ip_limit', $this->log->getRecords()[0]->context['reason']);
+        $this->startLogin($password);
+        $this->client->submitForm('Verify', ['_auth_code' => 'one-use']);
+        self::assertResponseRedirects('/');
+    }
+
+    public function testRecoveryAndOwnerResetAfterKeyLoss(): void
+    {
+        $this->fixture();
+        $command = new CommandTester((new Application(self::$kernel))->find('app:owner'));
+        $password = bin2hex(random_bytes(16));
+        $result = $command->run([], ['owner@example.invalid', $password, $password]);
+        self::assertSame(0, $result->statusCode);
+        $id = $this->db->fetchOne('SELECT id FROM app_user');
+        $oldVault = new TotpVault(bin2hex(random_bytes(32)));
+        $this->db->update('app_user', ['encrypted_seed' => $oldVault->encrypt(TOTP::create()->getSecret())], ['id' => $id]);
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $password = bin2hex(random_bytes(16));
+        $result = $command->run(['--reset-2fa' => true], [$password, $password]);
+        self::assertSame(0, $result->statusCode);
+        self::assertSame($id, $this->db->fetchOne('SELECT id FROM app_user'));
+        self::assertSame(2, $this->db->fetchOne('SELECT count(*) FROM card'));
+        self::assertSame(8, preg_match_all('/^[0-9a-f]{24}$/m', $result->getOutput(), $matches));
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $code = $matches[0][0];
+        $this->startLogin($password);
+        $this->client->submitForm('Verify', ['_auth_code' => $code]);
+        self::assertResponseRedirects('/');
+        self::assertSame(7, $this->db->fetchOne('SELECT json_array_length(backup_codes) FROM app_user'));
+        $this->client->request('GET', '/settings');
+        $this->client->submitForm('Sign out');
+        $this->startLogin($password);
+        $this->client->submitForm('Verify', ['_auth_code' => $code]);
+        self::assertResponseRedirects('/2fa');
+    }
+
+    public function testWebExportDeleteAndRestore(): void
+    {
+        [$user] = $this->owner();
+        $this->client->loginUser($user);
+        $this->fixture();
+        self::assertSame(['Parent', 'Parent / Child'], array_column($this->decks->options(), 'path'));
+        self::assertSame(2, $this->decks->all()[0]['total']);
+        $id = $this->db->fetchOne('SELECT id FROM card ORDER BY id LIMIT 1');
+        $this->client->request('GET', '/settings');
+        $this->client->submitForm('Download JSON');
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/json');
+        $json = $this->client->getInternalResponse()->getContent();
+        self::assertCount(2, json_decode($json, false, flags: JSON_THROW_ON_ERROR)->card);
+        self::assertStringNotContainsString('owner@example.invalid', $json);
+
+        foreach (['Archive', 'Confirm permanent deletion'] as $button) {
+            $this->client->request('GET', '/cards/edit/'.$id);
+            $this->client->submitForm($button);
+            self::assertResponseRedirects('/cards', 303);
+        }
+        self::assertFalse($this->db->fetchOne('SELECT id FROM card WHERE id = ?', [$id]));
+
+        $file = tempnam(sys_get_temp_dir(), 'recall-test-');
+        try {
+            file_put_contents($file, $json);
+            $this->client->request('GET', '/settings');
+            $this->client->submitForm('Restore JSON', ['archive' => $file]);
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('[role="status"]', 'Restore requires an empty collection');
+            $this->db->executeStatement('TRUNCATE deck, tag CASCADE');
+            $this->client->submitForm('Restore JSON', ['archive' => $file]);
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('[role="status"]', 'Collection restored');
+            self::assertSame(2, $this->db->fetchOne('SELECT count(*) FROM card'));
+            self::assertSame($id, $this->cards->find($id)['id']);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testPrivateLoginWithTotpAndStudy(): void
+    {
+        [$user, $password, $otp] = $this->owner();
         $this->client->request('GET', '/');
         self::assertResponseHeaderSame('Location', '/login');
         $this->client->followRedirect();
@@ -146,6 +335,39 @@ final class WorkflowTest extends WebTestCase
         return $parent;
     }
 
+    public function testArchiveBatchesAndInterruptedWrite(): void
+    {
+        $this->fixture();
+        $this->db->executeStatement(<<<'SQL'
+            INSERT INTO card (id, deck_id, question, answer)
+            SELECT uuidv7(), deck.id, 'Question ' || i, 'Țară "exemplu"'
+            FROM deck CROSS JOIN generate_series(1, 10) i
+            SQL);
+        $this->db->executeStatement('INSERT INTO card_scheduling (card_id) SELECT id FROM card ON CONFLICT DO NOTHING');
+        $archive = self::getContainer()->get(CollectionArchive::class);
+        $chunks = [];
+        try {
+            $archive->export(static function (string $chunk): void {
+                if (str_contains($chunk, 'Question ')) {
+                    throw new \RuntimeException('Interrupted transfer');
+                }
+            });
+            self::fail('Missing write failure.');
+        } catch (\RuntimeException $error) {
+            self::assertSame('Interrupted transfer', $error->getMessage());
+            self::assertFalse($this->db->isTransactionActive());
+        }
+
+        $archive->export(static function (string $chunk) use (&$chunks): void {
+            $chunks[] = $chunk;
+        });
+        self::assertGreaterThan(1, count(array_filter($chunks, static fn (string $chunk) => str_contains($chunk, 'Question '))));
+        $data = json_decode(implode('', $chunks), false, flags: JSON_THROW_ON_ERROR);
+        self::assertCount(22, $data->card);
+        self::assertCount(22, $data->card_scheduling);
+        self::assertContains('Țară "exemplu"', array_column($data->card, 'answer'));
+    }
+
     public function testCycleRejected(): void
     {
         $parent = $this->fixture();
@@ -178,7 +400,10 @@ final class WorkflowTest extends WebTestCase
         $this->cards->change($card['id'], 4, 'reset');
         self::assertNull($this->cards->find($card['id'])['due_at']);
         $archive = new CollectionArchive($this->db, $scheduler, $day);
-        $json = $archive->export();
+        $command = new CommandTester(new ArchiveCommand($archive));
+        $result = $command->run(['operation' => 'export']);
+        self::assertSame(0, $result->statusCode);
+        $json = $result->getOutput();
         $data = json_decode($json, false);
         self::assertCount(2, $data->review);
         self::assertCount(1, $data->tag);
@@ -191,8 +416,8 @@ final class WorkflowTest extends WebTestCase
         } catch (\DomainException) {
             self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM card'));
         }
-        $archive->restore($json);
-        $roundtrip = json_decode($archive->export());
+        self::assertSame(0, $command->run(['operation' => 'import'], [$json])->statusCode);
+        $roundtrip = json_decode($command->run(['operation' => 'export'])->getOutput());
         unset($data->exported_at, $roundtrip->exported_at);
         self::assertEquals($data, $roundtrip);
         $this->expectException(\DomainException::class);

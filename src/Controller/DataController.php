@@ -9,6 +9,7 @@ use App\Review\StudyDay;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
@@ -24,7 +25,11 @@ final class DataController extends AbstractController
     #[IsCsrfTokenValid('export')]
     public function export(CollectionArchive $archive): Response
     {
-        return new Response($archive->export(), 200, [
+        return new StreamedResponse(static function () use ($archive): void {
+            $archive->export(static function (string $chunk): void {
+                echo $chunk;
+            });
+        }, 200, [
             'Content-Type' => 'application/json',
             'Content-Disposition' => 'attachment; filename="recall-'.gmdate('Y-m-d').'.json"',
         ]);

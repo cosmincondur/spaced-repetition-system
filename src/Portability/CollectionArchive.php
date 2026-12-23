@@ -31,23 +31,34 @@ final readonly class CollectionArchive
         return ['timezone' => $this->day->timezone, 'new_card_limit' => $this->day->limit, 'day_start' => 4];
     }
 
-    /** Read every table at the same PostgreSQL snapshot. */
-    public function export(): string
+    /** @param callable(string): void $write */
+    public function export(callable $write): void
     {
-        return $this->db->transactional(function (): string {
+        $this->db->transactional(function () use ($write): void {
             $this->db->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-            $export = [
+            $header = json_encode([
                 'format' => 'recall', 'version' => 1, 'exported_at' => gmdate(DATE_ATOM),
                 'settings' => $this->settings(), 'scheduler' => $this->scheduler->configuration(),
-            ];
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            $write(substr($header, 0, -1));
+
+            // PDO buffers entire result sets. Bound each result on the server, including for large Markdown cards.
             foreach (self::TABLES as $table => $fields) {
                 $columns = str_replace(' ', ', ', $fields);
-                $data = $this->db->fetchOne("SELECT coalesce(json_agg(r), '[]') FROM (SELECT $columns FROM $table ORDER BY 1,2) r");
-                $export[$table] = json_decode($data, false, flags: JSON_THROW_ON_ERROR);
+                $this->db->executeStatement("DECLARE archive_rows NO SCROLL CURSOR FOR
+                    SELECT row_to_json(r) FROM (SELECT $columns FROM $table ORDER BY 1, 2) r");
+                $write(',"'.$table.'":[');
+                $separator = '';
+                $batchSize = 'card' === $table ? 8 : 256;
+                while ($rows = $this->db->fetchFirstColumn("FETCH FORWARD $batchSize FROM archive_rows")) {
+                    $write($separator.implode(',', $rows));
+                    $separator = ',';
+                }
+                $this->db->executeStatement('CLOSE archive_rows');
+                $write(']');
             }
-
-            return json_encode($export, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         });
+        $write('}');
     }
 
     public function restore(string $json): void
