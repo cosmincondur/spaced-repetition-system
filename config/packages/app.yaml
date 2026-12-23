@@ -9,7 +9,8 @@ framework:
         cookie_secure: auto
         cookie_httponly: true
         cookie_samesite: lax
-        gc_maxlifetime: 604800
+        save_path: '%kernel.project_dir%/var/sessions/%kernel.environment%'
+        gc_maxlifetime: !php/const App\Security\AuthenticatedSession::LIFETIME
     asset_mapper:
         importmap_polyfill: false
         paths:

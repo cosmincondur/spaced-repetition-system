@@ -20,6 +20,8 @@ Use a browser with native import maps (Safari 16.4 or newer, Firefox 108 or newe
 
 Enter the owner's email and a unique password. Copy the setup key into an authenticator using time-based OTP, SHA1, six digits and a 30-second period. Save the eight recovery codes offline. These values appear only during enrollment. Sign in, create a deck, add a question and answer, then choose Review. Press Space to reveal, 1–4 to rate, A to add or E to edit. On touch screens use the labeled controls.
 
+After password and two-factor verification, this browser stays signed in for 30 days, including after a browser restart. The deadline stays fixed. Use **Settings → Sign out** on a shared device. Clearing cookies requires signing in again. Changing the password revokes access on other devices when they next connect.
+
 Use the same owner command to change the password. Add `--reset-2fa` to replace the authenticator and recovery codes as well. Shell access to the application is privileged. Keep deployment logs and terminal recordings private.
 
 Run `./bin/test` for the isolated Docker test suite. Stop local services with `docker compose down`. Removing volumes erases the database.

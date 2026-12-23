@@ -1,6 +1,6 @@
 # Architecture
 
-One Symfony 8.2 monolith serves HTML through FrankenPHP in classic mode. PostgreSQL 18 is the only persistent service. Every browser reads the same queue on demand. A device can continue after another device submits an answer. Open tabs refresh on navigation or submission. No background sync is needed.
+One Symfony 8.2 monolith serves HTML through FrankenPHP in classic mode. PostgreSQL 18 stores the collection and owner credentials. A separate local volume stores sessions. Every browser reads the same queue on demand. A device can continue after another device submits an answer. Open tabs refresh on navigation or submission. No background sync is needed.
 
 ## Request path
 
@@ -12,7 +12,9 @@ One Symfony 8.2 monolith serves HTML through FrankenPHP in classic mode. Postgre
 
 ## State and failure boundaries
 
-The database allows one owner. Doctrine attaches a loader to the owner. TotpVault decrypts the seed only when Scheb requests the TOTP configuration, so the owner command can replace inaccessible credentials. The session excludes the decrypted seed, recovery codes and password hash. Maintain one app replica because sessions, throttles and replay caches are local. Redeploying can sign users out.
+The database allows one owner. Doctrine attaches a loader to the owner. TotpVault decrypts the seed only when Scheb requests the TOTP configuration, so the owner command can replace inaccessible credentials. The session excludes the decrypted seed, recovery codes and password hash. Maintain one app replica because sessions, throttles and replay caches are local. Compose preserves session files across app recreation on the same host.
+
+Only a completed second factor makes the rotated session cookie persistent. The cookie and the server-side session have the same fixed 30-day deadline. Symfony checks credentials on subsequent requests and invalidates the session on logout. The 300-second timeout for pending second factors still applies. Session file cleanup runs independently of the server-side deadline.
 
 A rating locks the single owner's quota using a transaction-level PostgreSQL advisory lock, then locks the card and schedule. It rejects duplicates, obsolete revisions, future cards and ineligible cards. Review insertion and schedule replacement commit together. A lost HTTP response can be retried without advancing twice. The revision also advances on edits and suspension. A stale card cannot grade the newly edited text.
 

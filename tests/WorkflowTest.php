@@ -24,6 +24,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
@@ -31,6 +32,8 @@ use Symfony\Component\Uid\Uuid;
 
 final class WorkflowTest extends WebTestCase
 {
+    use ClockSensitiveTrait;
+
     private Connection $db;
     private KernelBrowser $client;
     private string $schema;
@@ -141,6 +144,58 @@ final class WorkflowTest extends WebTestCase
         foreach ($details as $value) {
             self::assertStringNotContainsString($value, json_encode($record, JSON_THROW_ON_ERROR));
         }
+    }
+
+    public function testSessionPersistsOnlyAfterVerificationAndExpiresExactlyOnce(): void
+    {
+        $clock = self::mockTime();
+        [, $password] = $this->owner(['one-use']);
+        $this->startLogin($password);
+        $jar = $this->client->getCookieJar();
+        $pending = $jar->all()[0];
+        self::assertNull($pending->getExpiresTime());
+        $this->client->submitForm('Verify', ['_auth_code' => 'invalid']);
+        self::assertNull($jar->all()[0]->getExpiresTime());
+        $this->client->followRedirect();
+        $this->client->submitForm('Verify', ['_auth_code' => 'one-use']);
+        self::assertResponseRedirects('/');
+        $cookie = $jar->all()[0];
+        self::assertNotSame($pending->getValue(), $cookie->getValue());
+        self::assertTrue($cookie->isHttpOnly());
+        self::assertSame($clock->now()->getTimestamp() + 2592000, (int) $cookie->getExpiresTime());
+
+        // Reopen the browser with just the persistent cookie. Activity must not extend it.
+        $this->client->restart();
+        $jar->set($cookie);
+        $clock->sleep(2591999);
+        $this->client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+        self::assertResponseNotHasHeader('Set-Cookie');
+        $clock->sleep(1);
+        $this->client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
+    }
+
+    public function testSignOutAndPasswordRotationRevokeSavedSessions(): void
+    {
+        [$user, $password] = $this->owner(['first-code', 'second-code']);
+        $this->startLogin($password);
+        $this->client->submitForm('Verify', ['_auth_code' => 'first-code']);
+        $jar = $this->client->getCookieJar();
+        $saved = $jar->all()[0];
+        $this->client->request('GET', '/settings');
+        $this->client->submitForm('Sign out');
+        $jar->set($saved);
+        $this->client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
+
+        $this->startLogin($password);
+        $this->client->submitForm('Verify', ['_auth_code' => 'second-code']);
+        self::assertResponseRedirects('/');
+        $this->db->update('app_user', ['password' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT)], ['id' => $user->getId()]);
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
     }
 
     public function testFactorLimitFollowsOwnerAcrossAddresses(): void

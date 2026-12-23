@@ -3,7 +3,7 @@
 ## First deployment
 
 1. Use a private VPS with a firewall and synchronized clock. Decide whether to restrict ingress to a VPN. Expose only the TLS reverse proxy to browsers. Restrict SSH and Coolify administrator access.
-2. Connect the Git source using a read-only deploy key or a scoped Git integration. For Gitea, use its clone URL and a deploy key. Select the reviewed branch or release revision. Create a Docker Compose resource with compose.yaml in the repository root. Do not apply the local ports override.
+2. Connect the Git source using a read-only deploy key or a scoped Git integration. For Gitea, use its clone URL and a deploy key. Select the main branch or a reviewed release revision. Verify the branch in Coolify after a GitHub default branch change. Create a Docker Compose resource with compose.yaml in the repository root. Do not apply the local ports override.
 3. Generate three distinct values with `openssl rand -hex 32`. Put APP_SECRET, TOTP_KEY and POSTGRES_PASSWORD in Coolify's private runtime configuration. Record the values in a separate protected recovery store. Never paste secrets into the Dockerfile, image build arguments or Git. POSTGRES_PASSWORD is interpolated into a URL, so keep it hexadecimal.
 4. Compose requires a nonempty TRUSTED_PROXIES before startup. Use the actual proxy IP or its narrow, controlled CIDR. The loopback value generated for local development is inappropriate for a separate Coolify proxy. The edge must strip spoofed forwarding headers and set X-Forwarded-Proto and X-Forwarded-For. Keep the original Host. Set STUDY_TIMEZONE (default Europe/Bucharest) and NEW_CARD_LIMIT (default 10) if needed. Zero suppresses new cards.
 5. Assign an HTTPS hostname to app port 8080. Keep db internal. Retain the pgdata volume at /var/lib/postgresql across upgrades. Confirm backups before any volume or major version change. The supplied isolated database uses the PostgreSQL image's bootstrap role. On shared infrastructure provision a dedicated non-superuser database owner and replace DATABASE_URL accordingly.
@@ -38,6 +38,12 @@ In a fresh private window, open the HTTPS site and sign in once. In the browser'
 If the page stalls or the console reports a blocked form redirect, check the deployed revision and the proxy settings in step 4. A proxy that Symfony does not recognize can make the app see HTTP behind public HTTPS. Verify that the session cookie has the Secure flag and that the proxy supplies the real client IP for throttling. Keep the same-origin form policy enabled. If a submission was interrupted, reopen `/` in the same window before entering another code. Each recovery code works only once.
 
 A first anonymous GET /login without a cookie should leave the browser without a session cookie. Check cookie flags after submitting the form. Preserve Sec-Fetch-Site, Origin and Referer through the proxy for login CSRF validation. Authentication failures go to stderr through the Monolog authentication channel. Check the stage, client IP and exception class or IP limit marker in container logs. Never log passwords, submitted identifiers, codes, request bodies or cookies. Restrict log access and retention because IP addresses are personal data.
+
+## Persistent sign-in
+
+Keep the Compose sessions volume mounted at /app/var/sessions/prod across deployments. It must be writable by www-data. The first release using this volume requires a fresh sign-in. After verification, check that the new session cookie expires in 30 days. Reopening the browser or recreating the app with the same volume should preserve the original deadline. Sign out to revoke that browser. Rotate the owner password with `php bin/console app:owner` to revoke existing logins on their next requests.
+
+Protect the volume like a credential. Exclude it from backups and use an empty sessions volume for disaster recovery. Losing it requires fresh authentication and leaves the collection intact.
 
 ## Backup policy
 

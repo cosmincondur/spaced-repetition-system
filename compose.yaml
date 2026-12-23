@@ -27,6 +27,8 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:?Set the trusted proxy IP or CIDR}
       STUDY_TIMEZONE: ${STUDY_TIMEZONE:-Europe/Bucharest}
       NEW_CARD_LIMIT: ${NEW_CARD_LIMIT:-10}
+    volumes:
+      - sessions:/app/var/sessions/prod
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/health') === 'OK' ? 0 : 1);"]
@@ -35,3 +37,4 @@ services:
       retries: 5
 volumes:
   pgdata:
+  sessions:
