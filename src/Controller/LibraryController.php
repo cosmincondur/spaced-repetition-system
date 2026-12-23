@@ -48,7 +48,7 @@ final class LibraryController extends AbstractController
             }
         }
 
-        return $this->render('deck_form.html.twig', compact('id', 'deck', 'error') + ['decks' => $decks->all()], new Response(status: $error ? 422 : 200));
+        return $this->render('deck_form.html.twig', compact('id', 'deck', 'error') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
     }
 
     #[Route('/decks/{id}/delete', name: 'deck_delete', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
@@ -77,7 +77,7 @@ final class LibraryController extends AbstractController
         $page = max(1, min(1000000, $request->query->getInt('page', 1)));
 
         return $this->render('cards.html.twig', compact('query', 'status', 'deck', 'tag', 'page') + [
-            'cards' => $cards->search($query, $status, $deck, $tag, $page), 'decks' => $decks->all(),
+            'cards' => $cards->search($query, $status, $deck, $tag, $page), 'decks' => $decks->options(),
         ]);
     }
 
@@ -110,7 +110,7 @@ final class LibraryController extends AbstractController
             }
         }
 
-        return $this->render('card_form.html.twig', compact('id', 'card', 'error') + ['decks' => $decks->all()], new Response(status: $error ? 422 : 200));
+        return $this->render('card_form.html.twig', compact('id', 'card', 'error') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
     }
 
     #[Route('/cards/{id}/change', name: 'card_change', requirements: ['id' => Requirement::UUID], methods: ['POST'])]

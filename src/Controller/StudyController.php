@@ -20,7 +20,7 @@ final class StudyController extends AbstractController
     public function review(Request $request, Decks $decks, ReviewQueue $queue): Response
     {
         $scope = $request->query->getString('deck') ?: null;
-        $list = $decks->all();
+        $list = $decks->options();
         if ($scope && !in_array($scope, array_column($list, 'id'), true)) {
             throw $this->createNotFoundException();
         }

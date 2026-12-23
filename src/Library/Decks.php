@@ -23,6 +23,11 @@ final readonly class Decks
     {
     }
 
+    public function options(): array
+    {
+        return $this->db->fetchAllAssociative(self::TREE.' SELECT id, path FROM tree ORDER BY lower(path)');
+    }
+
     public function all(): array
     {
         return $this->db->fetchAllAssociative(self::TREE.<<<'SQL'
