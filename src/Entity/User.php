@@ -31,7 +31,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
     #[ORM\Column(type: 'json')]
     private array $backupCodes = [];
 
-    public ?TotpConfiguration $totp = null;
+    /** @var (\Closure(string): TotpConfiguration)|null */
+    private ?\Closure $unlock = null;
 
     public function __construct(string $id, string $email)
     {
@@ -76,12 +77,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
 
     public function getTotpAuthenticationConfiguration(): ?TotpConfiguration
     {
-        return $this->totp;
+        return $this->unlock ? ($this->unlock)($this->encryptedSeed) : null;
     }
 
-    public function encryptedSeed(): string
+    /** @param \Closure(string): TotpConfiguration $unlock */
+    public function setTotpLoader(\Closure $unlock): void
     {
-        return $this->encryptedSeed;
+        $this->unlock = $unlock;
     }
 
     public function enroll(string $ciphertext, array $codes): void

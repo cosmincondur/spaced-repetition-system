@@ -5,17 +5,39 @@
 1. Use a private VPS with a firewall and synchronized clock. Decide whether to restrict ingress to a VPN. Expose only the TLS reverse proxy to browsers. Restrict SSH and Coolify administrator access.
 2. Connect the Git source using a read-only deploy key or a scoped Git integration. For Gitea, use its clone URL and a deploy key. Select the reviewed branch or release revision. Create a Docker Compose resource with compose.yaml in the repository root. Do not apply the local ports override.
 3. Generate three distinct values with `openssl rand -hex 32`. Put APP_SECRET, TOTP_KEY and POSTGRES_PASSWORD in Coolify's private runtime configuration. Record the values in a separate protected recovery store. Never paste secrets into the Dockerfile, image build arguments or Git. POSTGRES_PASSWORD is interpolated into a URL, so keep it hexadecimal.
-4. Configure TRUSTED_PROXIES with the actual proxy IP or its narrow, controlled CIDR. The edge must strip spoofed forwarding headers and set X-Forwarded-Proto and X-Forwarded-For. Keep the original Host. Set STUDY_TIMEZONE (default Europe/Bucharest) and NEW_CARD_LIMIT (default 10) if needed. Zero suppresses new cards.
+4. Compose requires a nonempty TRUSTED_PROXIES before startup. Use the actual proxy IP or its narrow, controlled CIDR. The loopback value generated for local development is inappropriate for a separate Coolify proxy. The edge must strip spoofed forwarding headers and set X-Forwarded-Proto and X-Forwarded-For. Keep the original Host. Set STUDY_TIMEZONE (default Europe/Bucharest) and NEW_CARD_LIMIT (default 10) if needed. Zero suppresses new cards.
 5. Assign an HTTPS hostname to app port 8080. Keep db internal. Retain the pgdata volume at /var/lib/postgresql across upgrades. Confirm backups before any volume or major version change. The supplied isolated database uses the PostgreSQL image's bootstrap role. On shared infrastructure provision a dedicated non-superuser database owner and replace DATABASE_URL accordingly.
 6. Build and deploy. Before admitting traffic run `php bin/console doctrine:migrations:migrate --no-interaction` in the app container, once per release. Use the same command in the controlled deployment hook. The health endpoint checks connectivity only. A successful response does not imply completed migrations.
-7. Run `php bin/console app:owner` once in a **private interactive shell**, never a logged deploy hook. Store enrollment material privately and test a sign-in. Password changes also use app:owner. With the original TOTP_KEY available, app:owner --reset-2fa rotates the seed and recovery codes.
+7. Run `php bin/console app:owner` once in a **private interactive shell**, never a logged deploy hook. Store enrollment material privately and test a sign-in. Password changes also use app:owner. `php bin/console app:owner --reset-2fa` rotates the password, seed and recovery codes.
 8. Verify HTTPS redirects, Secure and HttpOnly session cookies, anonymous redirects to login, second-factor enforcement, logout and the full synthetic acceptance scenario. Confirm a second device sees the next card. Complete a backup and restoration drill before storing personal data.
+
+## Identify the Coolify proxy
+
+Before deploying an update, open the running **app** container terminal in Coolify and resolve the proxy on its Docker network.
+
+```sh
+php -r 'print_r(gethostbynamel("coolify-proxy"));'
+```
+
+For a single matching proxy, set `TRUSTED_PROXIES` to its internal IP in the Coolify resource's runtime environment. Save it before pushing if automatic deployment is enabled. Keep the actual value out of Git. If the result is empty or ambiguous, compare network names and addresses from the VPS terminal. Replace APP_CONTAINER with the running app container name.
+
+```sh
+docker inspect --format '{{.Name}} {{range $name, $network := .NetworkSettings.Networks}}{{$name}}={{$network.IPAddress}} {{end}}' coolify-proxy APP_CONTAINER
+```
+
+Choose the proxy address on the shared network. Avoid trusting all private networks, REMOTE_ADDR or a whole shared Docker subnet. Repeat this check if the proxy container or network is recreated. The proxy address may change.
+
+Compose selects the production stage of the Dockerfile. Keep the image's default startup command in Coolify. FrankenPHP serves HTTP on internal port 8080 using /etc/frankenphp/Caddyfile. Coolify terminates public HTTPS. Verify with `docker compose top app` on a Compose host or look for `FrankenPHP started` in the app logs.
+
+Production Compose sets `REQUIRE_HTTPS_PROXY=1`. Symfony returns HTTP 503 before starting a session if the peer is untrusted, HTTPS is missing or the client IP resolves to the proxy itself. The app log includes the immediate peer so you can compare it against the Docker inspection. Verify ownership before trusting an IP. The internal /health check remains accessible over HTTP. The local Compose override disables this requirement for development on localhost.
 
 ## Sign-in checks after deployment
 
 In a fresh private window, open the HTTPS site and sign in once. In the browser's Network panel, expect `POST /login` to return 303 with `Location: /2fa`, then `POST /2fa/check` to return 303 with `Location: /`. Both destinations should load with 200 without a manual refresh. Keep request bodies, cookies and verification codes private.
 
 If the page stalls or the console reports a blocked form redirect, check the deployed revision and the proxy settings in step 4. A proxy that Symfony does not recognize can make the app see HTTP behind public HTTPS. Verify that the session cookie has the Secure flag and that the proxy supplies the real client IP for throttling. Keep the same-origin form policy enabled. If a submission was interrupted, reopen `/` in the same window before entering another code. Each recovery code works only once.
+
+A first anonymous GET /login without a cookie should leave the browser without a session cookie. Check cookie flags after submitting the form. Preserve Sec-Fetch-Site, Origin and Referer through the proxy for login CSRF validation. Authentication failures go to stderr through the Monolog authentication channel. Check the stage, client IP and exception class or IP limit marker in container logs. Never log passwords, submitted identifiers, codes, request bodies or cookies. Restrict log access and retention because IP addresses are personal data.
 
 ## Backup policy
 
@@ -36,16 +58,20 @@ docker compose up -d --wait app
 docker compose exec app php bin/console doctrine:migrations:status
 ```
 
-Start with the backed-up application revision and original TOTP_KEY. Restore APP_SECRET and the study settings too. Verify login, deck/card totals, recent reviews, next due times and exported IDs before switching traffic. Keep the old stack offline until recovery is confirmed. Repeat quarterly. Losing the TOTP key prevents decrypting enrolled credentials. A learning JSON export can instead be imported into a fresh installation with a newly provisioned owner.
+Start with the backed-up application revision and original TOTP_KEY. Restore APP_SECRET and the study settings too. Verify login, deck/card totals, recent reviews, next due times and exported IDs before switching traffic. Keep the old stack offline until recovery is confirmed. Repeat quarterly.
+
+### Lost TOTP key
+
+First check the configured key against the protected backup. If it is irretrievably lost, keep public access closed, back up the database, generate a fresh TOTP_KEY with `openssl rand -hex 32` and recreate the app container with that key. In a private interactive terminal run `php bin/console app:owner --reset-2fa`. Choose a new password, enroll the replacement authenticator, save the new recovery codes and key separately, and test a fresh sign-in before reopening access. The command keeps the owner ID, email and collection. Old authenticator and recovery codes stop working. Never delete the app_user row.
 
 ## Portable collection
 
-Use Settings for JSON or these commands for larger files. The archive is unencrypted and processed in memory. Allow enough memory to hold the decoded collection and replay history. Use a private directory outside the repository. Import into an empty collection with matching settings.
+Settings streams downloads and accepts uploads up to 8 MiB. Use the CLI for larger archives. Export memory depends on batch and record sizes. Import still decodes the full file in memory and replays history. Adjust the example import memory limit for the file and available RAM. Use a PostgreSQL dump for full disaster recovery. The JSON file is unencrypted. Use a private directory outside the repository. Import into an empty collection with matching settings.
 
 ```sh
 umask 077
-docker compose exec -T app php -d memory_limit=-1 bin/console app:archive export > "$PRIVATE_EXPORT"
-docker compose exec -T app php -d memory_limit=-1 bin/console app:archive import < "$PRIVATE_EXPORT"
+docker compose exec -T app php bin/console app:archive export > "$PRIVATE_EXPORT"
+docker compose exec -T app php -d memory_limit=1G bin/console app:archive import < "$PRIVATE_EXPORT"
 ```
 
 ## Updates

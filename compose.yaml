@@ -14,7 +14,7 @@ services:
       timeout: 4s
       retries: 12
   app:
-    build: .
+    build: { context: ., target: production }
     restart: unless-stopped
     depends_on:
       db:
@@ -23,7 +23,8 @@ services:
       APP_SECRET: ${APP_SECRET:?Generate a secret}
       TOTP_KEY: ${TOTP_KEY:?Generate a secret}
       DATABASE_URL: postgresql://recall:${POSTGRES_PASSWORD}@db:5432/recall
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1}
+      REQUIRE_HTTPS_PROXY: "1"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?Set the trusted proxy IP or CIDR}
       STUDY_TIMEZONE: ${STUDY_TIMEZONE:-Europe/Bucharest}
       NEW_CARD_LIMIT: ${NEW_CARD_LIMIT:-10}
     expose: ["8080"]

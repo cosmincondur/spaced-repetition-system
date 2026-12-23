@@ -6,4 +6,5 @@ set -C
   for name in APP_SECRET TOTP_KEY POSTGRES_PASSWORD; do
     printf '%s=%s\n' "$name" "$(openssl rand -hex 32)"
   done
+  echo TRUSTED_PROXIES=127.0.0.1
 } > .env

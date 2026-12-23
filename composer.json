@@ -15,6 +15,7 @@
         "dist": {
           "type": "zip",
           "url": "https://codeload.github.com/ChristianHoenes/php-fsrs/zip/edb5bebc2031b3fa47e8b4e69b60984c29f0ca04",
+          "shasum": "dacbd2378bd928553191c9b4c8077ec7fde33868",
           "reference": "edb5bebc2031b3fa47e8b4e69b60984c29f0ca04"
         }
       }
@@ -30,14 +31,16 @@
     "doctrine/doctrine-migrations-bundle": "^4",
     "doctrine/orm": "^3.8",
     "league/commonmark": "^2.8",
+    "monolog/monolog": "^3.9",
+    "scheb/2fa-backup-code": "^8.11",
     "scheb/2fa-bundle": "^8.11",
     "scheb/2fa-totp": "^8.11",
-    "scheb/2fa-backup-code": "^8.11",
     "symfony/asset": "8.2.*",
     "symfony/asset-mapper": "8.2.*",
     "symfony/clock": "8.2.*",
     "symfony/console": "8.2.*",
     "symfony/framework-bundle": "8.2.*",
+    "symfony/lock": "8.2.*",
     "symfony/rate-limiter": "8.2.*",
     "symfony/security-bundle": "8.2.*",
     "symfony/stimulus-bundle": "^3.9",

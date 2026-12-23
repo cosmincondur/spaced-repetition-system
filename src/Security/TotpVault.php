@@ -33,16 +33,21 @@ final class TotpVault
     public function postLoad(PostLoadEventArgs $event): void
     {
         $user = $event->getObject();
-        if (!$user instanceof User) {
-            return;
+        if ($user instanceof User) {
+            // Credential recovery must be able to replace a seed encrypted under a lost key.
+            $user->setTotpLoader($this->unlock(...));
         }
+    }
 
-        $bytes = base64_decode($user->encryptedSeed(), true);
+    private function unlock(#[\SensitiveParameter] string $ciphertext): TotpConfiguration
+    {
+        $bytes = base64_decode($ciphertext, true);
         $nonce = substr($bytes, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $seed = sodium_crypto_secretbox_open(substr($bytes, strlen($nonce)), $nonce, $this->key);
         if (false === $seed) {
             throw new \LogicException('Unable to unlock the authenticator.');
         }
-        $user->totp = new TotpConfiguration($seed, 'sha1', 30, 6);
+
+        return new TotpConfiguration($seed, 'sha1', 30, 6);
     }
 }

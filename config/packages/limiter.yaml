@@ -1,6 +1,11 @@
 framework:
+    lock: flock+remove
     rate_limiter:
         factor:
             policy: sliding_window
             limit: 8
+            interval: '1 minute'
+        factor_account:
+            policy: sliding_window
+            limit: 10
             interval: '1 minute'

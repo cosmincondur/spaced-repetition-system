@@ -1,4 +1,5 @@
 parameters:
+    env(REQUIRE_HTTPS_PROXY): '0'
     env(TRUSTED_PROXIES): '127.0.0.1'
     env(STUDY_TIMEZONE): 'Europe/Bucharest'
     env(NEW_CARD_LIMIT): '10'
@@ -14,3 +15,13 @@ services:
         arguments: ['%env(TOTP_KEY)%']
     App\Review\StudyDay:
         arguments: ['%env(STUDY_TIMEZONE)%', '%env(int:NEW_CARD_LIMIT)%']
+    app.auth_handler:
+        class: Monolog\Handler\StreamHandler
+        arguments: ['php://stderr', 'warning']
+    app.auth_logger:
+        class: Monolog\Logger
+        arguments: ['authentication', ['@app.auth_handler']]
+    App\Security\RequestPolicy:
+        arguments:
+            $logger: '@app.auth_logger'
+            $requireHttpsProxy: '%env(bool:REQUIRE_HTTPS_PROXY)%'

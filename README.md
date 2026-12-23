@@ -14,7 +14,9 @@ docker compose exec app php bin/console doctrine:migrations:migrate --no-interac
 docker compose exec app php bin/console app:owner
 ```
 
-The first command creates a private .env once. Keep it safe. On later shells, set COMPOSE_FILE again. The local override publishes only [localhost:3000](http://localhost:3000). The first build needs internet access to install locked dependencies. Node is used at build time only.
+The first command creates a private .env once and sets `TRUSTED_PROXIES=127.0.0.1` for direct local access. Add that line manually to an existing local .env. Keep the file safe. For Coolify, set the actual proxy address as described in [deployment](docs/DEPLOYMENT.md). On later shells, set COMPOSE_FILE again. The local override publishes only [localhost:3000](http://localhost:3000). The first build needs internet access to install locked dependencies. Node is used at build time only.
+
+Use a browser with native import maps (Safari 16.4 or newer, Firefox 108 or newer, or a current Chromium browser) for JavaScript features. No external polyfill is loaded.
 
 Enter the owner's email and a unique password. Copy the setup key into an authenticator using time-based OTP, SHA1, six digits and a 30-second period. Save the eight recovery codes offline. These values appear only during enrollment. Sign in, create a deck, add a question and answer, then choose Review. Press Space to reveal, 1–4 to rate, A to add or E to edit. On touch screens use the labeled controls.
 
