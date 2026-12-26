@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Review;
 
+use App\Library\Cards;
 use App\Library\Decks;
 use App\Scheduling\Rating;
 use App\Scheduling\SchedulerInterface;
@@ -34,9 +35,8 @@ final readonly class ReviewQueue
     public function next(?string $deck): ?array
     {
         $now = $this->clock->now();
-        $row = $this->db->fetchAssociative(Decks::TREE.<<<'SQL'
-
-            SELECT c.*, t.path, s.memory, s.revision, s.due_at
+        $row = $this->db->fetchAssociative(Decks::TREE.' SELECT '.Cards::CONTENT.<<<'SQL'
+            , t.path, s.memory, s.revision, s.due_at
             FROM card c JOIN tree t ON t.id=c.deck_id
             JOIN card_scheduling s ON s.card_id=c.id
             WHERE c.suspended_at IS NULL AND c.archived_at IS NULL

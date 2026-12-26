@@ -311,6 +311,70 @@ final class WorkflowTest extends WebTestCase
         }
     }
 
+    public function testCardImageFollowsTheAnswerAndSurvivesExport(): void
+    {
+        $this->decks->save(null, 'Media', '', null);
+        $deck = $this->decks->options()[0]['id'];
+        $url = '/cards/edit?deck='.$deck;
+        [$user] = $this->owner();
+        $this->client->loginUser($user);
+        $bytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=', true);
+        $file = tempnam(sys_get_temp_dir(), 'recall-image-');
+        try {
+            file_put_contents($file, $bytes);
+            $this->client->request('GET', $url);
+            $this->client->submitForm('Save card', [
+                'question' => 'Trace the request.',
+                'answer' => "```diagram\nRequest ..|> Controller\n```",
+                'question_image' => $file,
+                'question_image_alt' => 'Synthetic prompt',
+                'answer_image' => $file,
+                'answer_image_alt' => 'Synthetic request diagram',
+            ]);
+            self::assertResponseStatusCodeSame(303);
+            $id = $this->db->fetchOne("SELECT id FROM card WHERE question='Trace the request.'");
+            $imageUrl = '/cards/'.$id.'/image/answer';
+
+            $this->client->request('GET', '/?deck='.$deck);
+            self::assertSelectorExists('.question img[alt="Synthetic prompt"]');
+            self::assertSelectorExists('details:not([open]) .card-diagram');
+            self::assertSelectorExists('details:not([open]) img[alt="Synthetic request diagram"]');
+            $this->client->request('GET', '/cards?deck='.$deck.'&q=Trace');
+            self::assertSelectorExists('details:not([open]) .card-diagram');
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseHeaderSame('Content-Type', 'image/png');
+            self::assertSame($bytes, $this->client->getInternalResponse()->getContent());
+
+            $archive = self::getContainer()->get(CollectionArchive::class);
+            $json = '';
+            $archive->export(static function (string $chunk) use (&$json): void {
+                $json .= $chunk;
+            });
+            $data = json_decode($json);
+            self::assertSame(2, $data->version);
+            $this->db->executeStatement('TRUNCATE deck, tag CASCADE');
+            $archive->restore($json);
+            self::assertSame($bytes, base64_decode($this->cards->image($id, 'answer')['data'], true));
+
+            $this->client->request('GET', '/cards/edit/'.$id);
+            $this->client->submitForm('Save card', ['answer_image_remove' => '1']);
+            self::assertResponseStatusCodeSame(303);
+            $this->client->request('GET', $imageUrl);
+            self::assertResponseStatusCodeSame(404);
+
+            $data->version = 1;
+            foreach ($data->card as $row) {
+                unset($row->question_image, $row->answer_image);
+            }
+            $this->db->executeStatement('TRUNCATE deck, tag CASCADE');
+            $archive->restore(json_encode($data, JSON_THROW_ON_ERROR));
+            self::assertNull($this->cards->image($id, 'answer'));
+            self::assertSame('Trace the request.', $this->cards->find($id)['question']);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testPrivateLoginWithTotpAndStudy(): void
     {
         [$user, $password, $otp] = $this->owner();

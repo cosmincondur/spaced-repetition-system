@@ -10,7 +10,7 @@
         <button data-action="workspace#theme">Switch theme</button>
     </section>
     <section class="panel stack"><h2>Export collection</h2>
-        <p>Download your decks, cards, tags, scheduling data and review history as JSON. Keep this unencrypted file private.</p>
+        <p>Download your decks, cards, images, tags, scheduling data and review history as JSON. Keep this unencrypted file private.</p>
         <form action="{{ path('export') }}" method="post" data-turbo="false">
             <input type="hidden" name="_token" value="{{ csrf_token('export') }}">
             <button>Download JSON</button>

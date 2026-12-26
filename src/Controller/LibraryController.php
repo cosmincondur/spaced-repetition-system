@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Library\CardImage;
 use App\Library\Cards;
 use App\Library\Decks;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -91,6 +93,7 @@ final class LibraryController extends AbstractController
             throw $this->createNotFoundException();
         }
         $error = null;
+        $imageFields = [];
         if ($request->isMethod('POST')) {
             $data = $request->request;
             $fields = [];
@@ -98,8 +101,27 @@ final class LibraryController extends AbstractController
                 $fields[$name] = trim($data->getString($name));
             }
             $tags = $data->getString('tags');
+            foreach (['question', 'answer'] as $side) {
+                $imageFields[$side] = [
+                    'alt' => $data->getString($side.'_image_alt', $card[$side.'_image_alt'] ?? ''),
+                    'remove' => $data->getBoolean($side.'_image_remove'),
+                ];
+            }
             try {
-                $cards->save($id, $fields, $tags, $data->getInt('revision', -1));
+                $images = [];
+                foreach ($imageFields as $side => $imageField) {
+                    $column = $side.'_image';
+                    $file = $request->files->get($column);
+                    $currentAlt = $card[$column.'_alt'] ?? null;
+                    if ($file instanceof UploadedFile) {
+                        $images[$column] = CardImage::upload($file, $imageField['alt']);
+                    } elseif (null !== $currentAlt && $imageField['remove']) {
+                        $images[$column] = null;
+                    } elseif (null !== $currentAlt && $imageField['alt'] !== $currentAlt) {
+                        $images[$column] = CardImage::alt($imageField['alt']);
+                    }
+                }
+                $cards->save($id, $fields, $tags, $data->getInt('revision', -1), $images);
                 $request->getSession()->set('last_deck', $fields['deck_id']);
                 $this->addFlash('info', 'Card saved.');
 
@@ -110,7 +132,18 @@ final class LibraryController extends AbstractController
             }
         }
 
-        return $this->render('card_form.html.twig', compact('id', 'card', 'error') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
+        return $this->render('card_form.html.twig', compact('id', 'card', 'error', 'imageFields') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
+    }
+
+    #[Route('/cards/{id}/image/{side}', name: 'card_image', requirements: ['id' => Requirement::UUID, 'side' => 'question|answer'], methods: ['GET'])]
+    public function image(Cards $cards, string $id, string $side): Response
+    {
+        $image = $cards->image($id, $side);
+        if (!$image) {
+            throw $this->createNotFoundException();
+        }
+
+        return new Response(base64_decode($image['data'], true), headers: ['Content-Type' => $image['mime']]);
     }
 
     #[Route('/cards/{id}/change', name: 'card_change', requirements: ['id' => Requirement::UUID], methods: ['POST'])]

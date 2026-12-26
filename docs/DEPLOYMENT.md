@@ -72,7 +72,7 @@ First check the configured key against the protected backup. If it is irretrieva
 
 ## Portable collection
 
-Settings streams downloads and accepts uploads up to 8 MiB. Use the CLI for larger archives. Export memory depends on batch and record sizes. Import still decodes the full file in memory and replays history. Adjust the example import memory limit for the file and available RAM. Use a PostgreSQL dump for full disaster recovery. The JSON file is unencrypted. Use a private directory outside the repository. Import into an empty collection with matching settings.
+Settings streams version 2 downloads, including card images, and accepts version 1 and 2 uploads up to 8 MiB. Base64 image data increases archive size. Use the CLI for larger archives. Export memory depends on batch and record sizes. Import still decodes the full file in memory and replays history. Adjust the example import memory limit for the file and available RAM. Use a PostgreSQL dump for full disaster recovery. The JSON file is unencrypted. Use a private directory outside the repository. Import into an empty collection with matching settings.
 
 ```sh
 umask 077

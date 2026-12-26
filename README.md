@@ -26,6 +26,8 @@ Use the same owner command to change the password. Add `--reset-2fa` to replace 
 
 Run `./bin/test` for the isolated Docker test suite. Stop local services with `docker compose down`. Removing volumes erases the database.
 
+Open **Diagram** under the question or answer to insert a Markdown example with solid and dotted connectors and different arrowheads. Use **Add image** on either side to upload an illustration or photo. Both are included in JSON exports.
+
 ## Read the project
 
 - [Scope and acceptance](docs/PRODUCT.md) · [Roadmap](docs/ROADMAP.md)

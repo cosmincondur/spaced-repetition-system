@@ -9,9 +9,13 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class Cards
 {
-    private const SELECT = <<<'SQL'
+    public const CONTENT = <<<'SQL'
+        c.id, c.deck_id, c.question, c.answer, c.source, c.created_at, c.updated_at, c.suspended_at, c.archived_at,
+        c.question_image->>'alt' AS question_image_alt, c.answer_image->>'alt' AS answer_image_alt
+        SQL;
 
-        SELECT c.*, t.path, s.revision, s.due_at,
+    private const DETAILS = <<<'SQL'
+        , t.path, s.revision, s.due_at,
             (SELECT string_agg(g.name, ', ' ORDER BY g.name) FROM tag g
              JOIN card_tag ct ON ct.tag_id=g.id WHERE ct.card_id=c.id) AS tags
         FROM card c JOIN tree t ON t.id=c.deck_id JOIN card_scheduling s ON c.id=s.card_id
@@ -23,7 +27,7 @@ final readonly class Cards
 
     public function find(string $id): array
     {
-        $card = $this->db->fetchAssociative(Decks::TREE.self::SELECT.' WHERE c.id=?', [$id]);
+        $card = $this->db->fetchAssociative(Decks::TREE.' SELECT '.self::CONTENT.self::DETAILS.' WHERE c.id=?', [$id]);
 
         return $card ?: throw new \DomainException('Card not found.');
     }
@@ -38,7 +42,7 @@ final readonly class Cards
             default => 'c.archived_at IS NULL',
         };
 
-        return $this->db->fetchAllAssociative(Decks::TREE.self::SELECT." WHERE $statusSql ".<<<'SQL'
+        return $this->db->fetchAllAssociative(Decks::TREE.' SELECT '.self::CONTENT.self::DETAILS." WHERE $statusSql ".<<<'SQL'
             AND (:deck::uuid IS NULL OR :deck::uuid = ANY(t.ancestors))
             AND (:tag = '' OR EXISTS (SELECT 1 FROM card_tag l JOIN tag g ON g.id=l.tag_id WHERE l.card_id=c.id AND g.name=:tag))
             AND concat_ws(' ', c.question, c.answer, c.source) ILIKE :pattern
@@ -46,7 +50,18 @@ final readonly class Cards
             SQL, ['deck' => $deck, 'tag' => mb_strtolower($tag), 'pattern' => '%'.addcslashes($query, '\\%_').'%', 'start' => ($page - 1) * 30]);
     }
 
-    public function save(?string $id, array $data, string $tags, int $revision): void
+    public function image(string $id, string $side): ?array
+    {
+        $column = match ($side) {
+            'question' => 'question_image',
+            'answer' => 'answer_image',
+        };
+        $image = $this->db->fetchOne("SELECT $column FROM card WHERE id=?", [$id]);
+
+        return $image ? json_decode($image, true, flags: JSON_THROW_ON_ERROR) : null;
+    }
+
+    public function save(?string $id, array $data, string $tags, int $revision, array $images = []): void
     {
         $this->decks->find($data['deck_id']);
         if ('' === $data['question'] || '' === $data['answer'] || mb_strlen($data['source']) > 1024) {
@@ -56,7 +71,7 @@ final readonly class Cards
         if (count($names) > 30 || array_filter($names, static fn ($name) => mb_strlen($name) > 60)) {
             throw new \DomainException('Use up to 30 tags of 60 characters each.');
         }
-        $this->db->transactional(function () use ($id, $data, $names, $revision): void {
+        $this->db->transactional(function () use ($id, $data, $names, $revision, $images): void {
             if (!$id) {
                 $id = Uuid::v7()->toRfc4122();
                 $this->db->insert('card', ['id' => $id] + $data);
@@ -65,6 +80,21 @@ final readonly class Cards
                 $this->db->update('card', $data + ['updated_at' => 'now'], ['id' => $id]);
                 $this->advanceRevision($id, $revision);
                 $this->db->delete('card_tag', ['card_id' => $id]);
+            }
+            foreach (['question_image', 'answer_image'] as $column) {
+                if (!array_key_exists($column, $images)) {
+                    continue;
+                }
+                $image = $images[$column];
+                if (is_string($image)) {
+                    // Edit the description without reading or rewriting the image data in PHP.
+                    $this->db->executeStatement(
+                        "UPDATE card SET $column = jsonb_set($column, '{alt}', to_jsonb(?::text)) WHERE id=?",
+                        [$image, $id],
+                    );
+                } else {
+                    $this->db->update('card', [$column => null === $image ? null : json_encode($image, JSON_THROW_ON_ERROR)], ['id' => $id]);
+                }
             }
             sort($names);
             foreach ($names as $name) {
@@ -90,7 +120,7 @@ final readonly class Cards
     public function change(string $id, int $revision, string $action): void
     {
         $this->db->transactional(function () use ($id, $revision, $action): void {
-            $card = $this->db->fetchAssociative('SELECT * FROM card WHERE id=? FOR UPDATE', [$id]);
+            $card = $this->db->fetchAssociative('SELECT archived_at FROM card WHERE id=? FOR UPDATE', [$id]);
             $this->advanceRevision($id, $revision);
             if ('reset' === $action) {
                 $this->db->executeStatement(<<<'SQL'

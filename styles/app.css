@@ -128,3 +128,19 @@ summary {padding:10px 0}
     .hint {display:block; font-size:13px; text-align:center; margin-top:22px}
     kbd {display:inline; opacity:.8; font:12px system-ui; border:1px solid #ffffff70; padding:3px 6px; border-radius:5px}
 }
+
+.card-side-tools {display:grid; gap:0 12px; margin-top:8px}
+.card-side-tools details + details {border-top:1px solid var(--edge)}
+.card-side-tools details[open] {padding-bottom:10px}
+.card-side-tools pre {margin:8px 0; font-size:13px}
+.card-side-tools label {margin-top:8px}
+.card-side-tools .remove-image {display:flex; align-items:center; gap:8px; min-height:44px}
+.remove-image input {width:18px; height:18px; margin:0}
+.diagram-legend {display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:10px 0; font-size:14px}
+.card-image {display:block; max-width:100%; max-height:65svh; width:auto; height:auto; border-radius:10px; object-fit:contain}
+.card-side-tools .card-image {max-height:180px}
+.prose .card-diagram {list-style:none; padding:12px; border:1px solid var(--edge); border-radius:12px; font:400 15px/1.35 system-ui,sans-serif}
+.card-diagram li {display:grid; grid-template-columns:minmax(0,1fr) clamp(32px,15%,60px) minmax(0,1fr); align-items:center; gap:6px}
+.card-diagram li + li {margin-top:8px}
+.card-diagram svg {width:100%; height:auto; color:var(--link)}
+.diagram-node {background:var(--soft); border-radius:7px; padding:7px 4px; text-align:center; overflow-wrap:anywhere}

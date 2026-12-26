@@ -8,7 +8,7 @@ Start with the Docker instructions in the README. A rebuild is required after so
 ./bin/test
 ```
 
-GitHub Actions runs the Compose configuration checks and this suite on pushes and pull requests, then starts the production image, verifies the FrankenPHP process and requests the login form with simulated HTTPS proxy headers. The suite covers login and CSRF, IP and owner throttling, failure logs, recovery codes, owner reset after key loss, permanent deletion and v1 export and restore through HTTP and the CLI.
+GitHub Actions runs the Compose configuration checks and this suite on pushes and pull requests, then starts the production image, verifies the FrankenPHP process and requests the login form with simulated HTTPS proxy headers. The suite covers login and CSRF, IP and owner throttling, failure logs, recovery codes, owner reset after key loss, permanent deletion and v2 export and v1/v2 restore through HTTP and the CLI.
 
 The test script uses a separate Compose project and a temporary PostgreSQL 18 database. Tests generate private keys in memory and create an isolated schema per case using both migrations. The integration suite rejects databases whose names do not end in _test. Never use real credentials, production URLs or personal learning records in tests.
 
@@ -44,4 +44,4 @@ Use `docker compose logs --tail=80 app`, `docker compose ps` and `docker compose
 
 ## Browser verification
 
-Exercise the scenario in PRODUCT.md at desktop, tablet and phone widths. Include keyboard reveal and ratings, scrolling through long code, light and dark themes, the study day boundary, suspend/resume and restoring an export to an empty instance. Open a card in two independent sessions and rate it twice. Only the first rating may be saved. Check that the network log contains no third-party requests. Keep test accounts synthetic.
+Exercise the scenario in PRODUCT.md at desktop, tablet and phone widths. Include keyboard reveal and ratings, scrolling through long code, inspecting both sides of cards with diagrams and photos, light and dark themes, the study day boundary, suspend/resume and restoring an export to an empty instance. Open a card in two independent sessions and rate it twice. Only the first rating may be saved. Check that the network log contains no third-party requests. Keep test accounts synthetic.

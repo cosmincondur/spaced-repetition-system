@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portability;
 
+use App\Library\CardImage;
 use App\Library\Decks;
 use App\Review\StudyDay;
 use App\Scheduling\Rating;
@@ -22,6 +23,8 @@ final readonly class CollectionArchive
         'review' => 'id submission_id card_id deck_id_at_review reviewed_at rating previous_state new_state algorithm revision',
     ];
 
+    private const IMAGE_FIELDS = ' question_image answer_image';
+
     public function __construct(private Connection $db, private SchedulerInterface $scheduler, private StudyDay $day)
     {
     }
@@ -37,13 +40,13 @@ final readonly class CollectionArchive
         $this->db->transactional(function () use ($write): void {
             $this->db->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
             $header = json_encode([
-                'format' => 'recall', 'version' => 1, 'exported_at' => gmdate(DATE_ATOM),
+                'format' => 'recall', 'version' => 2, 'exported_at' => gmdate(DATE_ATOM),
                 'settings' => $this->settings(), 'scheduler' => $this->scheduler->configuration(),
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
             $write(substr($header, 0, -1));
 
             // PDO buffers entire result sets. Bound each result on the server, including for large Markdown cards.
-            foreach (self::TABLES as $table => $fields) {
+            foreach (self::tables(2) as $table => $fields) {
                 $columns = str_replace(' ', ', ', $fields);
                 $this->db->executeStatement("DECLARE archive_rows NO SCROLL CURSOR FOR
                     SELECT row_to_json(r) FROM (SELECT $columns FROM $table ORDER BY 1, 2) r");
@@ -64,19 +67,20 @@ final readonly class CollectionArchive
     public function restore(string $json): void
     {
         $archive = json_decode($json, false, 32, JSON_THROW_ON_ERROR);
-        if ('recall' !== ($archive->format ?? null) || 1 !== ($archive->version ?? null)
+        $version = $archive->version ?? null;
+        if ('recall' !== ($archive->format ?? null) || !in_array($version, [1, 2], true)
             || (array) ($archive->scheduler ?? []) != $this->scheduler->configuration()
             || (array) ($archive->settings ?? []) != $this->settings()) {
-            throw new \DomainException('Use a v1 Recall export with matching study settings and scheduler.');
+            throw new \DomainException('Use a v1 or v2 Recall export with matching study settings and scheduler.');
         }
 
-        $this->db->transactional(function () use ($archive): void {
+        $this->db->transactional(function () use ($archive, $version): void {
             $this->db->executeStatement('LOCK TABLE deck, card, tag, card_tag, card_scheduling, review, progress_reset IN EXCLUSIVE MODE');
             if ($this->db->fetchOne('SELECT EXISTS(SELECT FROM deck UNION ALL SELECT FROM tag)')) {
                 throw new \DomainException('Restore requires an empty collection. No data was changed.');
             }
             $this->db->executeStatement("SET LOCAL statement_timeout = '30s'");
-            foreach (self::TABLES as $table => $fields) {
+            foreach (self::tables($version) as $table => $fields) {
                 $rows = $archive->$table ?? null;
                 if (!is_array($rows)) {
                     throw new \DomainException('Missing collection data.');
@@ -85,6 +89,10 @@ final readonly class CollectionArchive
                 foreach ($rows as $row) {
                     if (!$row instanceof \stdClass || array_diff($keys, array_keys((array) $row)) || count($keys) !== count((array) $row)) {
                         throw new \DomainException('Invalid record structure.');
+                    }
+                    if ('card' === $table && 2 === $version) {
+                        CardImage::validate($row->question_image);
+                        CardImage::validate($row->answer_image);
                     }
                 }
                 $columns = implode(',', $keys);
@@ -95,6 +103,16 @@ final readonly class CollectionArchive
             }
             $this->validate();
         });
+    }
+
+    private static function tables(int $version): array
+    {
+        $tables = self::TABLES;
+        if (2 === $version) {
+            $tables['card'] .= self::IMAGE_FIELDS;
+        }
+
+        return $tables;
     }
 
     private function validate(): void

@@ -23,9 +23,9 @@
             <span class="eyebrow">{{ card.path }} · {{ card.archived_at ? 'Archived' : (card.suspended_at ? 'Suspended' : (card.due_at ? 'Scheduled' : 'New')) }}</span>
             <a href="{{ path('card_edit',{id:card.id}) }}">Edit</a>
         </div>
-        <div class="prose font-medium">{{ card.question|markdown }}</div>
+        <div class="prose font-medium">{{ card.question|markdown }}{% include 'card_image.html.twig' with {card, side: 'question'} only %}</div>
         <details class="mt-3"><summary>Answer</summary>
-            <div class="prose">{{ card.answer|markdown }}</div>
+            <div class="prose">{{ card.answer|markdown }}{% include 'card_image.html.twig' with {card, side: 'answer'} only %}</div>
             {% if card.source %}<p class="mt-3">Source · {{ card.source }}</p>{% endif %}
         </details>
         {% if card.tags %}<p class="muted mt-3">{{ card.tags }}</p>{% endif %}

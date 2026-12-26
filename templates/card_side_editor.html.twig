@@ -1,0 +1,40 @@
+<div class="card-side" data-controller="card-editor">
+    <label>{{ side|capitalize }}
+        {% if side == 'answer' %}<small>Markdown and fenced code supported</small>{% endif %}
+        <textarea name="{{ side }}" placeholder="{{ placeholder }}" required rows="{{ rows }}" {{ side == 'question' ? 'autofocus' }} data-card-editor-target="text">{{ card.(side)|default('') }}</textarea>
+    </label>
+    <div class="card-side-tools">
+        <details>
+            <summary>Diagram</summary>
+            <p class="muted">Put one connection per line inside a <code>diagram</code> code block. Leave spaces around each connector.</p>
+            <pre><code>&#96;&#96;&#96;diagram
+Request --&gt; Controller
+Controller --&gt;&gt; Response
+Service ..|&gt; Interface
+Service --- Repository
+&#96;&#96;&#96;</code></pre>
+            <dl class="diagram-legend">
+                <dt><code>---</code> / <code>...</code></dt><dd>Solid / dotted line</dd>
+                <dt><code>--&gt;</code> / <code>..&gt;</code></dt><dd>Filled arrowhead</dd>
+                <dt><code>--&gt;&gt;</code> / <code>..&gt;&gt;</code></dt><dd>Open arrowhead</dd>
+                <dt><code>--|&gt;</code> / <code>..|&gt;</code></dt><dd>Hollow triangle</dd>
+            </dl>
+            <button type="button" hidden data-card-editor-target="insert" data-action="card-editor#insert">Insert example</button>
+        </details>
+        {% set alt = card.(side ~ '_image_alt') ?? null %}
+        <details {{ alt is not null or imageFields[side].alt|default('') ? 'open' }}>
+            <summary>{{ alt is not null ? 'Edit image' : 'Add image' }}</summary>
+            {% include 'card_image.html.twig' with {card, side} only %}
+            <label>{{ alt is not null ? 'Replace image' : 'Choose image' }}
+                <input type="file" name="{{ side }}_image" accept="image/jpeg,image/png,image/webp" aria-describedby="{{ side }}-image-limit">
+            </label>
+            <small id="{{ side }}-image-limit">JPEG, PNG or WebP up to 2 MiB. If saving fails, select the file again.</small>
+            <label>Image description <small>Alternative text</small>
+                <input name="{{ side }}_image_alt" maxlength="250" value="{{ imageFields[side].alt|default(alt) }}">
+            </label>
+            {% if alt is not null %}
+                <label class="remove-image"><input type="checkbox" name="{{ side }}_image_remove" value="1" {{ imageFields[side].remove|default(false) ? 'checked' }}> Remove image on save</label>
+            {% endif %}
+        </details>
+    </div>
+</div>

@@ -1,0 +1,4 @@
+{% set alt = card.(side ~ '_image_alt') ?? null %}
+{% if alt is not null %}
+    <img class="card-image" src="{{ path('card_image', {id: card.id, side}) }}" alt="{{ alt ?: (side|capitalize ~ ' image') }}" loading="lazy" decoding="async">
+{% endif %}
