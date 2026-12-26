@@ -28,6 +28,7 @@ jobs:
           trap 'docker compose down --volumes' EXIT
           docker compose up --build --wait --wait-timeout 120
           docker compose top app | grep -F 'frankenphp run'
+          docker compose exec -T app php bin/console doctrine:migrations:up-to-date --no-interaction
           docker compose exec -T app php -r '
             $context = stream_context_create(["http" => ["header" => [
                 "X-Forwarded-Proto: https",

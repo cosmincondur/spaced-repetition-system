@@ -10,7 +10,6 @@ Install Docker with Compose v2 and OpenSSL. Clone the repository, enter its root
 ./bin/setup-env
 export COMPOSE_FILE=compose.yaml:compose.local.yaml
 docker compose up -d --build --wait
-docker compose exec app php bin/console doctrine:migrations:migrate --no-interaction
 docker compose exec app php bin/console app:owner
 ```
 
