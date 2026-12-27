@@ -6,6 +6,13 @@ namespace App\Tests;
 
 use App\Command\ArchiveCommand;
 use App\Entity\User;
+use App\Hosted\Accounts\AccountSettings;
+use App\Hosted\Billing\BillingConfig;
+use App\Hosted\Billing\CardQuota;
+use App\Hosted\Retention\AccountRetirement;
+use App\Hosted\Retention\RetentionNotices;
+use App\Hosted\Retention\RetentionSettings;
+use App\Hosted\RuntimeCheck;
 use App\Library\Cards;
 use App\Library\Decks;
 use App\Portability\CollectionArchive;
@@ -31,6 +38,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Uid\Uuid;
@@ -61,7 +69,7 @@ final class WorkflowTest extends WebTestCase
             $this->migrate(basename($file, '.php'), 'up');
         }
         $this->decks = new Decks($this->db);
-        $this->cards = new Cards($this->db, $this->decks);
+        $this->cards = new Cards($this->db, $this->decks, new CardQuota($this->db));
     }
 
     private function migrate(string $version, string $direction): void
@@ -117,6 +125,9 @@ final class WorkflowTest extends WebTestCase
     public function testCollectionUpgradePreservesLegacyRowsAndIdentity(): void
     {
         $version = 'Version20261227000100';
+        $this->migrate('Version20261227000600', 'down');
+        $this->migrate('Version20261227000500', 'down');
+        $this->migrate('Version20261227000400', 'down');
         $this->migrate('Version20261227000300', 'down');
         $this->migrate('Version20261227000200', 'down');
         $this->migrate($version, 'down');
@@ -159,6 +170,9 @@ final class WorkflowTest extends WebTestCase
     public function testCollectionUpgradeRefusesOwnerlessLegacyDataAndCanBeRetried(): void
     {
         $version = 'Version20261227000100';
+        $this->migrate('Version20261227000600', 'down');
+        $this->migrate('Version20261227000500', 'down');
+        $this->migrate('Version20261227000400', 'down');
         $this->migrate('Version20261227000300', 'down');
         $this->migrate('Version20261227000200', 'down');
         $this->migrate($version, 'down');
@@ -262,6 +276,167 @@ final class WorkflowTest extends WebTestCase
             $this->db->executeStatement("DROP OWNED BY $role");
             $this->db->executeStatement("DROP ROLE $role");
         }
+    }
+
+    #[WithEnvironmentVariable('REQUIRE_HTTPS_PROXY', '1')]
+    #[WithEnvironmentVariable('RECALL_PUBLIC_ORIGIN', 'https://recall.example.invalid')]
+    public function testHostedStartupRequiresAnIsolatedDatabaseRole(): void
+    {
+        $accounts = new AccountSettings();
+        $check = new RuntimeCheck($this->db, true, 'https://recall.example.invalid', $accounts, new BillingConfig(), new RetentionSettings($accounts));
+        try {
+            $check->check();
+            self::fail('Hosted accepted the database owner role.');
+        } catch (\RuntimeException $error) {
+            self::assertStringContainsString('restricted PostgreSQL runtime role', $error->getMessage());
+        }
+
+        $role = $this->schema.'_runtime';
+        $this->db->executeStatement("CREATE ROLE $role NOLOGIN");
+        try {
+            $this->db->executeStatement("GRANT USAGE ON SCHEMA $this->schema TO $role");
+            $this->db->executeStatement("GRANT SELECT ON app_user TO $role");
+            $this->db->executeStatement("GRANT SELECT, INSERT, UPDATE, DELETE ON deck, card, tag, card_tag, card_scheduling, review, progress_reset TO $role");
+            $this->db->executeStatement("SET ROLE $role");
+            $check->check();
+            self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM deck'));
+            putenv('RECALL_DEPLOYMENT_MODE=hosted');
+            try {
+                $this->client->request('GET', '/login', server: [
+                    'REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'https',
+                    'HTTP_X_FORWARDED_FOR' => '192.0.2.24', 'HTTP_HOST' => 'recall.example.invalid',
+                ]);
+                self::assertResponseIsSuccessful();
+                self::assertSelectorExists('input[name="_csrf_token"]');
+                $this->client->request('POST', '/login', server: [
+                    'REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'https',
+                    'HTTP_X_FORWARDED_FOR' => '192.0.2.24', 'HTTP_HOST' => 'recall.example.invalid',
+                    'HTTP_ORIGIN' => 'https://other.example.invalid',
+                ]);
+                self::assertResponseStatusCodeSame(403);
+            } finally {
+                putenv('RECALL_DEPLOYMENT_MODE');
+            }
+
+            $this->db->executeStatement('RESET ROLE');
+            $this->owner();
+            $this->db->executeStatement("SET ROLE $role");
+            $this->expectExceptionMessage('separate database without a self-hosted owner');
+            $check->check();
+        } finally {
+            $this->db->executeStatement('RESET ROLE');
+            $this->db->executeStatement("DROP OWNED BY $role");
+            $this->db->executeStatement("DROP ROLE $role");
+        }
+    }
+
+    public function testHostedUploadsAndImageArchivesRequireExplicitTextOnlyImport(): void
+    {
+        [$owner] = $this->owner();
+        $this->decks->save(null, 'Media', '', null);
+        $deckId = $this->decks->options()[0]['id'];
+        $fields = ['question' => 'Private question', 'answer' => 'Answer', 'deck_id' => $deckId, 'source' => ''];
+        $image = ['mime' => 'image/png', 'alt' => 'Synthetic image',
+            'data' => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII='];
+        $this->cards->save(null, $fields, '', 0, ['question_image' => $image]);
+        $archive = self::getContainer()->get(CollectionArchive::class);
+        $scope = self::getContainer()->get(CollectionScope::class);
+        $json = '';
+        $archive->export(static function (string $chunk) use (&$json): void {
+            $json .= $chunk;
+        }, $owner->getId());
+        $this->db->executeStatement('TRUNCATE deck, tag CASCADE');
+
+        putenv('RECALL_DEPLOYMENT_MODE=hosted');
+        try {
+            try {
+                $this->cards->save(null, $fields, '', 0, ['question_image' => $image]);
+                self::fail('Hosted accepted a new image upload.');
+            } catch (\DomainException $error) {
+                self::assertStringContainsString('New image uploads are disabled', $error->getMessage());
+            }
+            try {
+                $scope->run($owner->getId(), fn () => $archive->restore($json));
+                self::fail('Hosted accepted an archive containing an image.');
+            } catch (\DomainException $error) {
+                self::assertStringContainsString('import without images', $error->getMessage());
+                self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM deck'));
+            }
+            $scope->run($owner->getId(), fn () => $archive->restore($json, withoutImages: true));
+            self::assertNull($this->db->fetchOne('SELECT question_image FROM card'));
+            self::assertSame('Private question', $this->db->fetchOne('SELECT question FROM card'));
+            self::assertStringContainsString('Synthetic image', $json);
+        } finally {
+            putenv('RECALL_DEPLOYMENT_MODE');
+        }
+    }
+
+    #[WithEnvironmentVariable('RECALL_PUBLIC_ORIGIN', 'https://recall.example.invalid')]
+    #[WithEnvironmentVariable('RECALL_MAIL_FROM', 'recall@example.invalid')]
+    public function testInactivityNoticesRetryAndWaitForBillingBeforeRemoval(): void
+    {
+        [$owner] = $this->owner();
+        [$account] = $this->owner(email: 'inactive@example.invalid', isOwner: false);
+        $accountId = $account->getId();
+        $this->db->update('app_user', [
+            'created_at' => '2025-01-31 16:00:00+00', 'email_verified_at' => '2025-01-31 16:00:00+00',
+        ], ['id' => $accountId]);
+        $scope = self::getContainer()->get(CollectionScope::class);
+        $scope->run($accountId, fn () => $this->fixture());
+        $clock = new MockClock('2025-07-01 16:00:00 UTC');
+        $retirement = new AccountRetirement($this->db, $clock);
+        $mailer = new RetentionNotices($this->db, $clock, new AccountSettings());
+        self::assertSame(1, $retirement->sweep(false)['queued']);
+        self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM hosted_retention_notice'));
+        self::assertSame(1, $retirement->sweep(true)['queued']);
+        self::assertSame(1, $mailer->deliver(static function (): never {
+            throw new \RuntimeException('Synthetic transport failure.');
+        }));
+        self::assertSame(0, $mailer->deliver(static function (): never {
+            throw new \LogicException('Retried before retry deadline.');
+        }));
+        $clock->modify('+5 minutes');
+        $messages = [];
+        self::assertSame(0, $mailer->deliver(static function (Email $mail) use (&$messages): void {
+            $messages[] = $mail;
+        }));
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('31 July 2025', $messages[0]->getTextBody());
+
+        $this->db->update('app_user', ['last_login_at' => '2025-07-02 12:00:00+00'], ['id' => $accountId]);
+        $clock->modify('+24 days');
+        self::assertSame(0, $retirement->sweep(true)['queued']);
+        $mailer->deliver(static function (): never { throw new \LogicException('Sent an obsolete reminder.'); });
+        self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM hosted_retention_notice'));
+
+        $this->db->update('app_user', ['last_login_at' => null], ['id' => $accountId]);
+        self::assertSame(1, $retirement->sweep(true)['queued']);
+        self::assertSame(7, $this->db->fetchOne('SELECT days FROM hosted_retention_notice'));
+        $this->db->insert('billing_account', [
+            'account_id' => $accountId, 'customer_id' => 'cus_test', 'subscription_id' => 'sub_test', 'subscription_status' => 'active',
+        ]);
+        $clock->modify('+6 days');
+        self::assertSame(1, $retirement->sweep(true)['awaiting_billing']);
+        self::assertSame(1, $this->db->fetchOne('SELECT session_version FROM app_user WHERE id=?', [$accountId]));
+        self::assertCount(1, $retirement->pendingBilling());
+        $this->db->update('billing_account', ['subscription_status' => 'canceled'], ['account_id' => $accountId]);
+        self::assertSame(1, $retirement->sweep(true)['awaiting_billing']);
+        $retirement->confirmBilling($accountId);
+        self::assertSame(1, $retirement->sweep(true)['removed']);
+        self::assertFalse($this->db->fetchOne('SELECT id FROM app_user WHERE id=?', [$accountId]));
+        self::assertSame($owner->getId(), $this->db->fetchOne('SELECT id FROM app_user'));
+        self::assertSame($accountId, $this->db->fetchOne('SELECT account_id FROM hosted_account_removal'));
+        self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM deck'));
+
+        $this->db->insert('app_user', [
+            'id' => $accountId, 'email' => 'restored@example.invalid', 'password' => 'synthetic hash',
+            'encrypted_seed' => '', 'backup_codes' => '[]', 'is_owner' => 'false',
+        ]);
+        self::assertSame(1, $retirement->reapplyRemovals(false));
+        self::assertSame($accountId, $this->db->fetchOne('SELECT id FROM app_user WHERE NOT is_owner'));
+        self::assertSame(1, $retirement->reapplyRemovals(true));
+        self::assertSame(0, $retirement->reapplyRemovals(true));
+        self::assertSame(1, $this->db->fetchOne('SELECT count(*) FROM hosted_account_removal'));
     }
 
     private function startLogin(string $password): void
@@ -699,7 +874,7 @@ final class WorkflowTest extends WebTestCase
         $this->cards->change($card['id'], 4, 'reset');
         self::assertNull($this->cards->find($card['id'])['due_at']);
         $scope = new CollectionScope($this->db);
-        $archive = new CollectionArchive($this->db, $scheduler, $settings, $scope);
+        $archive = new CollectionArchive($this->db, $scheduler, $settings, $scope, new CardQuota($this->db));
         $command = new CommandTester(new ArchiveCommand($archive, $scope));
         $result = $command->run(['operation' => 'export']);
         self::assertSame(0, $result->statusCode);

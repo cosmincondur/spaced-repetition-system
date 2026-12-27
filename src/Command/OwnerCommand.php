@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\DeploymentMode;
 use App\Entity\User;
 use App\Security\TotpVault;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,7 +38,17 @@ final class OwnerCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
+        if (DeploymentMode::SelfHosted !== DeploymentMode::fromEnvironment()) {
+            $io->error('Owner provisioning is available only in self-hosted mode.');
+
+            return Command::INVALID;
+        }
         $user = $this->em->getRepository(User::class)->findOneBy(['isOwner' => true]);
+        if (!$user && $this->em->getRepository(User::class)->count([]) > 0) {
+            $io->error('Use a separate database for the self-hosted owner.');
+
+            return Command::INVALID;
+        }
         $enroll = !$user || $input->getOption('reset-2fa');
         if (!$user) {
             $email = strtolower(trim((string) $io->ask('Email')));

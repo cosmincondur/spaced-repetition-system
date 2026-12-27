@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Portability;
 
+use App\DeploymentMode;
+use App\Hosted\Billing\CardQuota;
 use App\Library\CardImage;
 use App\Library\Decks;
 use App\Review\StudySettings;
@@ -31,6 +33,7 @@ final readonly class CollectionArchive
         private SchedulerInterface $scheduler,
         private StudySettings $study,
         private CollectionScope $scope,
+        private CardQuota $quota,
     )
     {
     }
@@ -74,7 +77,7 @@ final readonly class CollectionArchive
         $write('}');
     }
 
-    public function restore(string $json): void
+    public function restore(string $json, bool $withoutImages = false): void
     {
         $archive = json_decode($json, false, 32, JSON_THROW_ON_ERROR);
         $version = $archive->version ?? null;
@@ -82,6 +85,23 @@ final readonly class CollectionArchive
             || (array) ($archive->scheduler ?? []) != $this->scheduler->configuration()
             || (array) ($archive->settings ?? []) != $this->settings()) {
             throw new \DomainException('Use a v1 or v2 Recall export with matching study settings and scheduler.');
+        }
+        if (2 === $version && is_array($archive->card ?? null)) {
+            $allowImages = DeploymentMode::SelfHosted === DeploymentMode::fromEnvironment();
+            foreach ($archive->card as $card) {
+                if (!$card instanceof \stdClass || (!isset($card->question_image) && !isset($card->answer_image))) {
+                    continue;
+                }
+                if ($withoutImages) {
+                    foreach (['question_image', 'answer_image'] as $side) {
+                        if (isset($card->$side)) {
+                            $card->$side = null;
+                        }
+                    }
+                } elseif (!$allowImages) {
+                    throw new \DomainException('Managed Recall accepts this archive only with the import without images option. Keep the original export.');
+                }
+            }
         }
 
         $this->db->transactional(function () use ($archive, $version): void {
@@ -94,6 +114,10 @@ final readonly class CollectionArchive
                 SQL)) {
                 throw new \DomainException('Restore requires an empty collection. No data was changed.');
             }
+            if (!is_array($archive->card ?? null)) {
+                throw new \DomainException('Missing collection data.');
+            }
+            $this->quota->assertCanAdd(count($archive->card));
             $this->db->executeStatement("SET LOCAL statement_timeout = '30s'");
             foreach (self::tables($version) as $table => $fields) {
                 $rows = $archive->$table ?? null;

@@ -27,9 +27,28 @@
         <form action="{{ path('import') }}" method="post" enctype="multipart/form-data" data-turbo="false" class="stack">
             <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
             <label>JSON export<input type="file" name="archive" accept=".json" required></label>
+            {% if hosted %}
+                <label><input type="checkbox" name="without_images" value="1"> Import without images and keep the original archive</label>
+            {% endif %}
             <button>Restore JSON</button>
         </form>
     </section>
-    <section class="panel"><h2>Account</h2><p>{{ app.user.userIdentifier }}</p>{% include 'security/logout.html.twig' %}</section>
+    <section class="panel stack">
+        <h2>Account</h2><p>{{ app.user.userIdentifier }}</p>
+        {% if billingEnabled %}<a href="{{ path('billing') }}">Manage subscription</a>{% endif %}
+        {% include 'security/logout.html.twig' %}
+        {% if retirementEnabled %}
+            <details>
+                <summary>Close account</summary>
+                <p>Download your collection first. Closing your account signs you out and schedules permanent deletion.</p>
+                <form action="{{ path('close_account') }}" method="post" class="stack">
+                    <input type="hidden" name="_token" value="{{ csrf_token('close-account') }}">
+                    <label>Current password<input name="password" type="password" autocomplete="current-password" required></label>
+                    <label><input name="confirm" type="checkbox" value="1" required> Permanently close my account</label>
+                    <button class="danger">Confirm account closure</button>
+                </form>
+            </details>
+        {% endif %}
+    </section>
 </div>
 {% endblock %}

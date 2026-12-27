@@ -30,6 +30,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
     #[ORM\Column(options: ['default' => true])]
     private bool $isOwner;
 
+    #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
+    private ?\DateTimeImmutable $emailVerifiedAt = null;
+
+    #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
+    private ?\DateTimeImmutable $disabledAt = null;
+
+    #[ORM\Column(type: 'bigint', options: ['default' => 0])]
+    private int $sessionVersion = 0;
+
     /** @var list<string> */
     #[ORM\Column(type: 'json')]
     private array $backupCodes = [];
@@ -71,7 +80,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
 
     public function isTotpAuthenticationEnabled(): bool
     {
-        return true;
+        return $this->isOwner || '' !== $this->encryptedSeed;
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->isOwner;
+    }
+
+    public function canUseHostedAccount(): bool
+    {
+        return !$this->isOwner && null !== $this->emailVerifiedAt && null === $this->disabledAt;
+    }
+
+    public function getSessionVersion(): int
+    {
+        return $this->sessionVersion;
     }
 
     public function getTotpAuthenticationUsername(): string
@@ -81,7 +105,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
 
     public function getTotpAuthenticationConfiguration(): ?TotpConfiguration
     {
-        return $this->unlock ? ($this->unlock)($this->encryptedSeed) : null;
+        return $this->unlock && $this->isTotpAuthenticationEnabled() ? ($this->unlock)($this->encryptedSeed) : null;
     }
 
     /** @param \Closure(string): TotpConfiguration $unlock */
@@ -110,6 +134,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
     {
         // Symfony refreshes the user from Doctrine and recognizes this password fingerprint.
         // Never put the TOTP configuration, recovery hashes or password hash in session storage.
-        return ['id' => $this->id, 'email' => $this->email, 'password' => hash('crc32c', $this->password)];
+        return [
+            'id' => $this->id, 'email' => $this->email, 'password' => hash('crc32c', $this->password),
+            'sessionVersion' => $this->sessionVersion,
+        ];
     }
 }

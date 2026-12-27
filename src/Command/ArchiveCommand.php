@@ -27,6 +27,7 @@ final class ArchiveCommand extends Command
     {
         $this->addArgument('operation', InputArgument::REQUIRED, 'export or import');
         $this->addOption('account', null, InputOption::VALUE_REQUIRED, 'Account UUID (required in hosted mode)');
+        $this->addOption('without-images', null, InputOption::VALUE_NONE, 'Import an archive without its images');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -39,7 +40,7 @@ final class ArchiveCommand extends Command
         $stream = $input instanceof StreamableInputInterface ? $input->getStream() : null;
         match ($input->getArgument('operation')) {
             'export' => $this->archive->export(static fn (string $chunk) => $output->write($chunk, false, OutputInterface::OUTPUT_RAW), $accountId),
-            'import' => $this->scope->run($accountId, fn () => $this->archive->restore(stream_get_contents($stream ?? STDIN))),
+            'import' => $this->scope->run($accountId, fn () => $this->archive->restore(stream_get_contents($stream ?? STDIN), $input->getOption('without-images'))),
             default => throw new \InvalidArgumentException('Use export or import.'),
         };
 

@@ -12,19 +12,19 @@ use PHPUnit\Framework\TestCase;
 final class DeploymentModeTest extends TestCase
 {
     #[DataProvider('settings')]
-    public function testKernelValidatesDeploymentModeBeforeBoot(?string $setting, ?string $error): void
+    public function testKernelValidatesDeploymentModeBeforeBoot(?string $setting, ?DeploymentMode $mode): void
     {
         $previous = getenv('RECALL_DEPLOYMENT_MODE', true);
         putenv(null === $setting ? 'RECALL_DEPLOYMENT_MODE' : 'RECALL_DEPLOYMENT_MODE='.$setting);
 
         try {
-            if (null !== $error) {
+            if (null === $mode) {
                 $this->expectException(\RuntimeException::class);
-                $this->expectExceptionMessage($error);
+                $this->expectExceptionMessage('RECALL_DEPLOYMENT_MODE must be self-hosted or hosted.');
             }
 
             new Kernel('test', false);
-            self::assertSame(DeploymentMode::SelfHosted, DeploymentMode::fromEnvironment());
+            self::assertSame($mode, DeploymentMode::fromEnvironment());
         } finally {
             putenv(false === $previous ? 'RECALL_DEPLOYMENT_MODE' : 'RECALL_DEPLOYMENT_MODE='.$previous);
         }
@@ -32,10 +32,10 @@ final class DeploymentModeTest extends TestCase
 
     public static function settings(): iterable
     {
-        yield 'unset' => [null, null];
-        yield 'explicit self-hosted' => ['self-hosted', null];
-        yield 'hosted' => ['hosted', 'Hosted mode requires account isolation'];
-        yield 'misspelled' => ['selfhosted', 'RECALL_DEPLOYMENT_MODE must be self-hosted or hosted.'];
-        yield 'empty' => ['', 'RECALL_DEPLOYMENT_MODE must be self-hosted or hosted.'];
+        yield 'unset' => [null, DeploymentMode::SelfHosted];
+        yield 'explicit self-hosted' => ['self-hosted', DeploymentMode::SelfHosted];
+        yield 'hosted' => ['hosted', DeploymentMode::Hosted];
+        yield 'misspelled' => ['selfhosted', null];
+        yield 'empty' => ['', null];
     }
 }

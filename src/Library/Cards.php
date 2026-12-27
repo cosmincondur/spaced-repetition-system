@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library;
 
+use App\DeploymentMode;
+use App\Hosted\Billing\CardQuota;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
 
@@ -23,7 +25,7 @@ final readonly class Cards
         JOIN card_scheduling s ON s.account_id=c.account_id AND s.card_id=c.id
         SQL;
 
-    public function __construct(private Connection $db, private Decks $decks)
+    public function __construct(private Connection $db, private Decks $decks, private CardQuota $quota)
     {
     }
 
@@ -73,6 +75,9 @@ final readonly class Cards
 
     public function save(?string $id, array $data, string $tags, int $revision, array $images = []): void
     {
+        if (DeploymentMode::Hosted === DeploymentMode::fromEnvironment() && array_filter($images, 'is_array')) {
+            throw new \DomainException('New image uploads are disabled on managed Recall.');
+        }
         if ('' === $data['question'] || '' === $data['answer'] || mb_strlen($data['source']) > 1024) {
             throw new \DomainException('Enter a question, answer and an optional source up to 1024 characters.');
         }
@@ -85,6 +90,7 @@ final readonly class Cards
             $this->decks->find($data['deck_id']);
             $accountId = $this->db->fetchOne('SELECT recall_collection_account()');
             if (!$id) {
+                $this->quota->assertCanAdd(1);
                 $id = Uuid::v7()->toRfc4122();
                 $this->db->insert('card', ['id' => $id] + $data);
                 $this->db->insert('card_scheduling', ['card_id' => $id]);

@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}Billing{% endblock %}
+{% block body %}
+<div class="study stack">
+    <div class="heading"><h1>Billing</h1><a href="{{ path('settings') }}">Settings</a></div>
+    {% if returned %}
+        <p role="status">Stripe confirms payment separately. Your plan updates after payment verification.</p>
+    {% endif %}
+    <section class="panel stack">
+        <h2>{{ plan.value|capitalize }}</h2>
+        <p>{{ plan.limit|number_format }} cards, including archived cards.</p>
+        {% if hasCustomer %}
+            <form method="post" action="{{ path('billing_portal') }}" data-turbo="false">
+                <input type="hidden" name="_token" value="{{ csrf_token('billing-portal') }}">
+                <button>Manage payments in Stripe</button>
+            </form>
+        {% endif %}
+        {% if plan.value == 'free' %}
+            <form method="post" action="{{ path('billing_checkout') }}" data-turbo="false" class="row">
+                <input type="hidden" name="_token" value="{{ csrf_token('billing-checkout') }}">
+                <button name="plan" value="{{ plus.value }}">Plus · {{ plus.limit|number_format }} cards</button>
+                <button name="plan" value="{{ pro.value }}">Pro · {{ pro.limit|number_format }} cards</button>
+            </form>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

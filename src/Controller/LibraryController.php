@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\DeploymentMode;
 use App\Library\CardImage;
 use App\Library\Cards;
 use App\Library\Decks;
@@ -98,6 +99,7 @@ final class LibraryController extends AbstractController
     #[IsCsrfTokenValid('card', methods: ['POST'])]
     public function edit(Request $request, Cards $cards, Decks $decks, ?string $id = null): Response
     {
+        $allowImageUploads = DeploymentMode::SelfHosted === DeploymentMode::fromEnvironment();
         try {
             $card = $id ? $cards->find($id) : ['deck_id' => $request->query->getString('deck') ?: $request->getSession()->get('last_deck')];
         } catch (\DomainException) {
@@ -129,6 +131,9 @@ final class LibraryController extends AbstractController
                     $file = $request->files->get($column);
                     $currentAlt = $card[$column.'_alt'] ?? null;
                     if ($file instanceof UploadedFile) {
+                        if (!$allowImageUploads) {
+                            throw new \DomainException('New image uploads are disabled on managed Recall.');
+                        }
                         $images[$column] = CardImage::upload($file, $imageField['alt']);
                     } elseif (null !== $currentAlt && $imageField['remove']) {
                         $images[$column] = null;
@@ -147,7 +152,7 @@ final class LibraryController extends AbstractController
             }
         }
 
-        return $this->render('card_form.html.twig', compact('id', 'card', 'error', 'imageFields') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
+        return $this->render('card_form.html.twig', compact('id', 'card', 'error', 'imageFields', 'allowImageUploads') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
     }
 
     #[Route('/cards/{id}/image/{side}', name: 'card_image', requirements: ['id' => Requirement::UUID, 'side' => 'question|answer'], methods: ['GET'])]
