@@ -1,5 +1,9 @@
 # Coolify operations
 
+These instructions cover the current single-owner release. Keep each installation's database, sessions, secrets and backups separate. Do not enable public registration on this schema.
+
+Publish configuration examples with placeholders. Keep live environment files, deployment credentials, database snapshots and user content private.
+
 ## First deployment
 
 1. Use a private VPS with a firewall and synchronized clock. Decide whether to restrict ingress to a VPN. Expose only the TLS reverse proxy to browsers. Restrict SSH and Coolify administrator access.

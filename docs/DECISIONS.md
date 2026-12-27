@@ -20,7 +20,7 @@ One owner simplifies authorization. Credentials are mapped by Doctrine ORM. Expl
 
 ## 005 · History and portability
 
-UUIDv7 IDs make exports stable. Current state supports indexed due queries. Immutable review rows and explicit resets allow validation without event sourcing. Permanent deletion is an intentional exception. JSON exports support portability. PostgreSQL dumps preserve identity as well. The project is MIT licensed and can stay in a private repository.
+UUIDv7 IDs make exports stable. Current state supports indexed due queries. Immutable review rows and explicit resets allow validation without event sourcing. Permanent deletion is an intentional exception. JSON exports support portability. PostgreSQL dumps preserve identity as well. Decision 007 covers licensing and managed hosting.
 
 ## 006 · Shared source and separate deployments
 
@@ -29,3 +29,9 @@ Recall will use one repository and shared release artifacts for self-hosted and 
 Each instance has its own hostname, database and database credentials, session storage, runtime secrets and backup set. Host-only session cookies protect the separation between hostnames. The instances can share a host and reverse proxy where capacity and access controls allow. Hosted accounts share the hosted database with application-level ownership checks, Symfony Security voters and PostgreSQL row-level security. The single-owner constraints and current safety model in decision 004 apply to the existing release until the hosted migration is implemented and tested.
 
 Move the existing personal instance to its own hostname before routing the public hostname to the hosted service. Back up the personal database, preserve its two-factor configuration and verify the owner's sign-in, collection, images, review history and export. Start the hosted database empty and verify that its service credentials cannot read or modify the personal database. Document and rehearse the rollback for routing and database changes before opening registration.
+
+## 007 · Public source and commercial hosting
+
+Keep Recall in one public repository under the [MIT license](../LICENSE). Anyone can use, modify and sell the software, including as a hosted service. Include the copyright and permission notices in copies or substantial portions of the software. MIT does not require publishing modifications.
+
+We will develop both modes in public, including hosted account management and billing integrations. Customers pay for operating the managed service, including updates and backups. Keep live infrastructure inventories, provider credentials, signing keys, personal data and backups outside the public tree and release images.

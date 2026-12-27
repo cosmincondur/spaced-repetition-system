@@ -1,4 +1,19 @@
-# Personal spaced repetition system
+# Recall
+
+Recall uses a single public codebase. The paid service will cover operations, including hosting, monitoring, updates and recovery. Anyone can run the open-source application on their own infrastructure.
+
+| Capability | Self-hosted today | Managed hosting (planned) |
+| --- | --- | --- |
+| FSRS, decks, cards and review history | Included | Same study engine |
+| JSON import and export | Owner's collection | Signed-in account's collection |
+| Accounts | One owner provisioned by CLI | Separate accounts with verified email |
+| New image uploads | Supported | Disabled at launch |
+| Updates and backups | Owner manages both | Operator automates updates and tests restores |
+| Billing | No subscription or billing integration | Optional paid plans through Stripe |
+
+The hosted image policy also applies to imports. Before launch, define and test how to handle archives with images. Reject unsupported imports before writing data and explain how to keep the original collection intact.
+
+## Current self-hosted workflow
 
 One person captures knowledge manually on a MacBook, recalls it on a tablet and continues from an iPhone. The server owns the queue. Study works across online devices with no sync service. Trilium remains independent.
 
