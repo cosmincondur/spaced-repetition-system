@@ -15,6 +15,15 @@ Before daily production use
 - Run the acceptance scenario on a real MacBook, iPhone and Android tablet. Check screen-reader behavior, focus, performance and a longer session.
 - Schedule encrypted off-host backups and perform a restore on the actual host setup. Repeat quarterly. Check dependency advisories and apply supported patches.
 
-Future evaluation only
+## Hosted rollout
 
-PWA and offline study, Anki exchange, personalized FSRS optimization, audio cards, cloze deletion, advanced analytics, undo, content revisions, public API, multiple users, commercial distribution and public open-source releases. The source already has an MIT license. Publication is a separate decision.
+The existing release supports the private self-hosted workflow. The following work adds a hosted mode in the same repository. See [the deployment decision](DECISIONS.md#006--shared-source-and-separate-deployments).
+
+1. Add explicit deployment mode configuration. Test that self-hosted is the default and has no billing or hosted registration dependencies.
+2. Scope collection reads and writes to the authenticated account. Add Symfony Security voters, account-aware database constraints and PostgreSQL row-level security in hosted mode. Test across two synthetic accounts and verify the legacy self-hosted upgrade.
+3. Add hosted registration, email verification, password recovery, account retention and Stripe billing. Keep registration and billing disabled until staging verifies isolation, paid plan changes, retries and recovery.
+4. Rehearse the personal instance move. Verify that sign-in, two-factor authentication, card images, review history and export work on the personal hostname. Launch the hosted service on its separate hostname with a fresh database and confirm that it has no access to the personal database or sessions.
+
+## Future evaluation
+
+PWA and offline study, Anki exchange, personalized FSRS optimization, audio cards, cloze deletion, advanced analytics, undo, content revisions and public API.
