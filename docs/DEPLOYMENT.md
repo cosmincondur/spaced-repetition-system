@@ -123,6 +123,7 @@ The default configuration closes registration, password recovery, billing and ac
 | `RECALL_STRIPE_SECRET_KEY`, `RECALL_STRIPE_WEBHOOK_SECRET` | Credentials for the matching Stripe environment. |
 | `RECALL_STRIPE_PRICE_PLUS`, `RECALL_STRIPE_PRICE_PRO` | Distinct recurring price IDs for the agreed prices in that environment. |
 | `RECALL_RETENTION_ENABLED` | Enables the hosted account closure form and permits the processing job to apply changes. Start with reports. |
+| `RECALL_RETENTION_STARTED_AT` | The date when the policy starts, in UTC `YYYY-MM-DD` format. Keep it fixed after activation. Accounts without a recorded sign-in get at least six months from this date. |
 
 Use `php bin/console app:hosted:invite EMAIL` for invitations. Run `php bin/console app:hosted-mail:deliver` every minute through a supervised job. Set the reverse proxy to suppress request targets containing invitation, verification or reset tokens in access logs.
 

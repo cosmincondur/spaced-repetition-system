@@ -16,25 +16,26 @@ final readonly class RetentionNotices
     }
 
     /** @param callable(Email): void $send */
-    public function deliver(callable $send): int
+    public function deliver(callable $send, ?string $policyStart = null): int
     {
         $now = $this->clock->now();
         $time = $now->format(DATE_ATOM);
-        $this->db->executeStatement(<<<'SQL'
+        $anchor = RetentionSettings::ACTIVITY_ANCHOR;
+        $this->db->executeStatement(<<<SQL
             DELETE FROM hosted_retention_notice n USING app_user u
-            WHERE n.account_id=u.id AND (n.expires_at<=? OR n.anchor<>COALESCE(u.last_login_at, u.created_at))
-            SQL, [$time]);
+            WHERE n.account_id=u.id AND (n.expires_at<=:now OR n.anchor<>$anchor)
+            SQL, ['now' => $time, 'policy_start' => $policyStart]);
         $pending = $this->db->fetchAllAssociative(<<<'SQL'
             SELECT account_id, anchor, days FROM hosted_retention_notice
             WHERE sent_at IS NULL AND expires_at>? AND retry_at<=? ORDER BY retry_at, account_id, days LIMIT 100
             SQL, [$time, $time]);
         $failures = 0;
         foreach ($pending as $notice) {
-            $failures += (int) !$this->db->transactional(function () use ($notice, $send, $now, $time): bool {
-                $account = $this->db->fetchAssociative(<<<'SQL'
-                    SELECT email, disabled_at, COALESCE(last_login_at, created_at) AS anchor
-                    FROM app_user WHERE id=? FOR UPDATE
-                    SQL, [$notice['account_id']]);
+            $failures += (int) !$this->db->transactional(function () use ($notice, $send, $now, $time, $anchor, $policyStart): bool {
+                $account = $this->db->fetchAssociative(<<<SQL
+                    SELECT email, disabled_at, $anchor AS anchor
+                    FROM app_user u WHERE id=:account FOR UPDATE
+                    SQL, ['account' => $notice['account_id'], 'policy_start' => $policyStart]);
                 if (!$account || $account['disabled_at'] || $account['anchor'] !== $notice['anchor']) {
                     return true;
                 }

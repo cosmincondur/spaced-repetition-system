@@ -174,6 +174,7 @@ final class HostedAccountsTest extends WebTestCase
     #[WithEnvironmentVariable('RECALL_REGISTRATION_MODE', 'public')]
     #[WithEnvironmentVariable('RECALL_RECOVERY_ENABLED', '0')]
     #[WithEnvironmentVariable('RECALL_RETENTION_ENABLED', '1')]
+    #[WithEnvironmentVariable('RECALL_RETENTION_STARTED_AT', '2026-01-01')]
     #[WithEnvironmentVariable('RECALL_MAILER_DSN', 'smtp://localhost')]
     #[WithEnvironmentVariable('RECALL_MAIL_FROM', 'noreply@example.invalid')]
     public function testPublicRegistrationQueuesOnlyAHashedVerificationToken(): void

@@ -9,8 +9,6 @@ use Symfony\Component\Clock\ClockInterface;
 
 final readonly class AccountRetirement
 {
-    private const DEADLINE = "((COALESCE(last_login_at, created_at) AT TIME ZONE 'UTC') + interval '6 months') AT TIME ZONE 'UTC'";
-
     public function __construct(private Connection $db, private ClockInterface $clock)
     {
     }
@@ -31,24 +29,25 @@ final readonly class AccountRetirement
     }
 
     /** @return array{queued: int, disabled: int, awaiting_billing: int, removed: int} */
-    public function sweep(bool $apply): array
+    public function sweep(bool $apply, ?string $policyStart = null): array
     {
         $result = ['queued' => 0, 'disabled' => 0, 'awaiting_billing' => 0, 'removed' => 0];
         $now = $this->clock->now();
-        $deadline = self::DEADLINE;
+        $anchor = RetentionSettings::ACTIVITY_ANCHOR;
+        $deadline = "(($anchor AT TIME ZONE 'UTC') + interval '6 months') AT TIME ZONE 'UTC'";
         $candidates = $this->db->fetchFirstColumn(<<<SQL
             SELECT id FROM app_user u WHERE NOT is_owner AND (
-                (disabled_at IS NULL AND $deadline <= ?::timestamptz + interval '30 days')
+                (disabled_at IS NULL AND $deadline <= CAST(:now AS timestamptz) + interval '30 days')
                 OR EXISTS (SELECT FROM hosted_retirement r WHERE r.account_id=u.id)
             )
-            SQL, [$now->format(DATE_ATOM)]);
+            SQL, ['now' => $now->format(DATE_ATOM), 'policy_start' => $policyStart]);
         foreach ($candidates as $accountId) {
-            $this->db->transactional(function () use ($accountId, $deadline, $now, $apply, &$result): void {
+            $this->db->transactional(function () use ($accountId, $anchor, $deadline, $policyStart, $now, $apply, &$result): void {
                 $this->db->fetchOne('SELECT pg_advisory_xact_lock(hashtextextended(?::uuid::text, 73510))', [$accountId]);
                 $account = $this->db->fetchAssociative(<<<SQL
-                    SELECT disabled_at, COALESCE(last_login_at, created_at) AS anchor, $deadline AS expires_at
-                    FROM app_user WHERE id=? AND NOT is_owner FOR UPDATE
-                    SQL, [$accountId]);
+                    SELECT disabled_at, $anchor AS anchor, $deadline AS expires_at
+                    FROM app_user u WHERE id=:account AND NOT is_owner FOR UPDATE
+                    SQL, ['account' => $accountId, 'policy_start' => $policyStart]);
                 if (!$account) {
                     return;
                 }

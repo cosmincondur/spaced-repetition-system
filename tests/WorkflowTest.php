@@ -386,6 +386,8 @@ final class WorkflowTest extends WebTestCase
         $clock = new MockClock('2025-07-01 16:00:00 UTC');
         $retirement = new AccountRetirement($this->db, $clock);
         $mailer = new RetentionNotices($this->db, $clock, new AccountSettings());
+        self::assertSame(0, $retirement->sweep(true, '2025-07-01T00:00:00+00:00')['queued']);
+        self::assertNull($this->db->fetchOne('SELECT disabled_at FROM app_user WHERE id=?', [$accountId]));
         self::assertSame(1, $retirement->sweep(false)['queued']);
         self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM hosted_retention_notice'));
         self::assertSame(1, $retirement->sweep(true)['queued']);

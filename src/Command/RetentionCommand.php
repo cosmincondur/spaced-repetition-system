@@ -49,7 +49,8 @@ final class RetentionCommand extends Command
 
             return Command::SUCCESS;
         }
-        $result = $this->retirement->sweep($apply);
+        $policyStart = $this->settings->startedAt();
+        $result = $this->retirement->sweep($apply, $policyStart);
         $errors = 0;
         if ($apply) {
             foreach ($this->retirement->pendingBilling() as $account) {
@@ -62,7 +63,7 @@ final class RetentionCommand extends Command
                 }
             }
             $transport = $this->accounts->transport();
-            $errors += $this->notices->deliver($transport->send(...));
+            $errors += $this->notices->deliver($transport->send(...), $policyStart);
         }
 
         $output->writeln(sprintf(
