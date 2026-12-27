@@ -2,7 +2,7 @@
   "name": "cosmincondur/spaced-repetition-system",
   "description": "A private, self-hosted study queue",
   "type": "project",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repositories": [
     {
       "type": "package",

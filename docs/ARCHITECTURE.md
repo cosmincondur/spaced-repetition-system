@@ -19,3 +19,17 @@ Only a completed second factor makes the rotated session cookie persistent. The 
 A rating locks the single owner's quota using a transaction-level PostgreSQL advisory lock, then locks the card and schedule. It rejects duplicates, obsolete revisions, future cards and ineligible cards. Review insertion and schedule replacement commit together. A lost HTTP response can be retried without advancing twice. The revision also advances on edits and suspension. A stale card cannot grade the newly edited text.
 
 All data stays on the server except pages and downloads requested by the owner. Only the theme choice is kept in localStorage. Markdown strips raw HTML, disallows unsafe protocols and never fetches a source. The CSP restricts runtime resources to the application origin. The application stores questions as plaintext in PostgreSQL. Use host storage encryption and encrypted backups.
+
+## Shared code and deployment boundaries
+
+Keep one Symfony application and one release history. The current namespaces already group most behavior by feature. Keep those modules together as the hosted service takes shape.
+
+| Responsibility | Location and constraints |
+| --- | --- |
+| Domain | `src/Scheduling` contains pure PHP scheduling. Both modes use the same rules and reference tests. |
+| Application | `src/Library`, `src/Review` and `src/Portability` share collection operations. Pass the authenticated account into each operation before enabling multiple accounts. |
+| Infrastructure | Use Symfony configuration, Doctrine and migrations for persistence. Keep provider clients outside scheduling and review transactions. |
+| Self-hosted | Keep CLI owner provisioning in `src/Command`. Restrict future owner-specific wiring to `src/SelfHosted`. |
+| Hosted (planned) | Place registration, transactional mail, subscriptions and Stripe adapters in `src/Hosted`. Keep these services optional at startup for self-hosting. |
+
+Choose the deployment mode from server configuration at startup. Never accept a mode or account identity from a request parameter. Use account ownership for data access independently of subscription status. The [rollout plan](ROADMAP.md#hosted-rollout) describes the checks required before a second account can exist.
