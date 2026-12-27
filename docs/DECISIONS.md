@@ -21,3 +21,11 @@ One owner simplifies authorization. Credentials are mapped by Doctrine ORM. Expl
 ## 005 · History and portability
 
 UUIDv7 IDs make exports stable. Current state supports indexed due queries. Immutable review rows and explicit resets allow validation without event sourcing. Permanent deletion is an intentional exception. JSON exports support portability. PostgreSQL dumps preserve identity as well. The project is MIT licensed and can stay in a private repository.
+
+## 006 · Shared source and separate deployments
+
+Recall will use one repository and shared release artifacts for self-hosted and hosted use. Deployment configuration selects the mode before startup. Self-hosted remains the default. It keeps private owner provisioning, support for image attachments and no commercial card limit. It runs without a Stripe account, email service or account inactivity policy. Hosted deployments add public accounts and optional subscriptions. The deployment controls when registration and billing open, and new image uploads are disabled on the hosted service.
+
+Each instance has its own hostname, database and database credentials, session storage, runtime secrets and backup set. Host-only session cookies protect the separation between hostnames. The instances can share a host and reverse proxy where capacity and access controls allow. Hosted accounts share the hosted database with application-level ownership checks, Symfony Security voters and PostgreSQL row-level security. The single-owner constraints and current safety model in decision 004 apply to the existing release until the hosted migration is implemented and tested.
+
+Move the existing personal instance to its own hostname before routing the public hostname to the hosted service. Back up the personal database, preserve its two-factor configuration and verify the owner's sign-in, collection, images, review history and export. Start the hosted database empty and verify that its service credentials cannot read or modify the personal database. Document and rehearse the rollback for routing and database changes before opening registration.
