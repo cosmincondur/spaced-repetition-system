@@ -21,6 +21,7 @@ services:
         condition: service_healthy
     environment:
       APP_SECRET: ${APP_SECRET:?Generate a secret}
+      RECALL_DEPLOYMENT_MODE: ${RECALL_DEPLOYMENT_MODE-self-hosted}
       TOTP_KEY: ${TOTP_KEY:?Generate a secret}
       DATABASE_URL: postgresql://recall:${POSTGRES_PASSWORD}@db:5432/recall
       REQUIRE_HTTPS_PROXY: "1"

@@ -4,6 +4,8 @@ These instructions cover the current single-owner release. Keep each installatio
 
 Publish configuration examples with placeholders. Keep live environment files, deployment credentials, database snapshots and user content private.
 
+Set `RECALL_DEPLOYMENT_MODE` in the deployment's runtime environment. Omit it or set it to `self-hosted` for the current single-owner workflow. The application rejects empty and unknown values. Selecting `hosted` stops startup before database migrations run. Hosted startup will require verified account isolation.
+
 ## First deployment
 
 1. Use a private VPS with a firewall and synchronized clock. Decide whether to restrict ingress to a VPN. Expose only the TLS reverse proxy to browsers. Restrict SSH and Coolify administrator access.
