@@ -7,6 +7,7 @@ security:
     firewalls:
         main:
             provider: owner
+            user_checker: App\Hosted\Accounts\AccountAuthentication
             access_denied_handler: App\Security\AuthenticationRedirects
             form_login:
                 login_path: login
@@ -28,6 +29,8 @@ security:
                 enable_csrf: true
     access_control:
         - { path: '^/(login|health|logout)$', roles: PUBLIC_ACCESS }
+        - { path: '^/(register|verify-email|forgot-password|reset-password)(/|$)', roles: PUBLIC_ACCESS }
+        - { path: '^/billing/webhook$', roles: PUBLIC_ACCESS }
         - { path: '^/2fa', roles: IS_AUTHENTICATED_2FA_IN_PROGRESS }
         - { path: '^/', roles: IS_AUTHENTICATED_FULLY }
 

@@ -11,7 +11,7 @@ Recall uses a single public codebase. The paid service will cover operations, in
 | Updates and backups | Owner manages both | Operator automates updates and tests restores |
 | Billing | No subscription or billing integration | Optional paid plans through Stripe |
 
-The hosted image policy also applies to imports. Before launch, define and test how to handle archives with images. Reject unsupported imports before writing data and explain how to keep the original collection intact.
+The hosted image policy also applies to imports. Managed Recall rejects an archive with attachments before writing data. Select **Import without images** to restore the text and study history and keep the original archive. Self-hosted Recall supports full archives with attachments.
 
 ## Current self-hosted workflow
 

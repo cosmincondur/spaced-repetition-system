@@ -1,12 +1,12 @@
 # Recall
 
-Recall is an open-source spaced repetition app for the web. The current release runs on your own server for one owner. Type Markdown questions, organize decks, and study on any online device. Reviews use FSRS-6 with local storage in PostgreSQL. No registration, analytics, AI, CDN or third-party runtime service.
+Recall is an open-source spaced repetition app for the web. Type Markdown questions, organize decks, and study on any online device. Reviews use FSRS-6 with local storage in PostgreSQL. Self-hosted Recall runs for one owner without registration or external runtime services.
 
 ## Self-hosting and managed hosting
 
 You can run Recall for free on your own infrastructure. You control the database, updates and backups. No Recall account, payment provider or email service is required.
 
-We plan to offer managed hosting with subscriptions, automatic updates and managed backups. Both deployment modes will use this public repository and the same study engine. **Only self-hosting is available today.** The current database assumes one owner. See the [product comparison](docs/PRODUCT.md) and [hosted rollout](docs/ROADMAP.md#hosted-rollout).
+Both deployment modes use this repository and the same study engine. **Only self-hosting is publicly available today.** The hosted mode is ready for an isolated staging rehearsal with registration and billing closed by default. See the [product comparison](docs/PRODUCT.md) and [hosted rollout](docs/ROADMAP.md#hosted-rollout).
 
 ## Run locally
 

@@ -21,14 +21,12 @@ Recall is available under the [MIT license](../LICENSE). Keep the [local setup](
 
 ## Hosted rollout
 
-The existing release supports the private self-hosted workflow. The following work adds a hosted mode in the same repository. See [the deployment decision](DECISIONS.md#006--shared-source-and-separate-deployments).
+The repository includes deployment mode selection, an ownership migration, account isolation, hosted accounts and billing. The default installation remains self-hosted. Hosted registration, recovery, billing and retirement are closed by default. See [the deployment decision](DECISIONS.md#006--shared-source-and-separate-deployments).
 
-1. Add explicit deployment mode configuration. Test that self-hosted is the default and has no billing or hosted registration dependencies.
-2. Scope collection reads and writes to the authenticated account. Add Symfony Security voters, account-aware database constraints and PostgreSQL row-level security in hosted mode. Verify the legacy self-hosted upgrade. With two synthetic accounts, check that neither can read or change the other's decks, cards, attachments or review history by ID, search, study or export. Run database tests with the hosted application's restricted role. Verify that missing account context denies access and that reusing a connection never carries one account's access into the next request.
-3. Add hosted registration, email verification, password recovery, account retention and Stripe billing. Keep registration and billing disabled until staging verifies isolation, paid plan changes, retries and recovery.
-4. Rehearse the personal instance move. Verify that sign-in, two-factor authentication, card images, review history and export work on the personal hostname. Revoke old personal sessions before reusing the public hostname. Start the hosted service on its separate hostname with a fresh database and confirm that it has no access to the personal database or sessions.
-5. Test upgrades, rollback and restoration of an encrypted hosted backup in an isolated environment. Verify import behavior for archives with images.
-6. Open registration and billing only after the staging checks pass and the routing rollback has been rehearsed.
+1. Rehearse the self-hosted upgrade and a separate hosted database on staging. Confirm cross-account isolation and that hosted credentials cannot connect to the personal database.
+2. Verify transactional email and Stripe in their test environments. Include account recovery, paid plan changes, retries, quotas and text-only import. Restore an encrypted hosted backup and reconcile the restored payment state.
+3. Rehearse routing rollback, then move the personal instance. Verify two-factor login, card images, study history and export on the new hostname. Revoke old personal sessions before reusing the public hostname.
+4. Open invited beta after provider and operational checks pass. Use the [rollout runbook](HOSTED-ROLLOUT.md) for staging evidence and launch approval.
 
 ## Future evaluation
 

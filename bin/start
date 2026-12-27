@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+if [ "${RECALL_DEPLOYMENT_MODE-self-hosted}" = hosted ]; then
+    # Hosted migrations run separately with the database owner's credentials.
+    php bin/console about --no-interaction
+else
+    php bin/console doctrine:migrations:migrate --no-interaction
+fi
+
+exec frankenphp run --config /etc/frankenphp/Caddyfile

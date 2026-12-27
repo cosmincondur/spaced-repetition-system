@@ -9,8 +9,8 @@
     <input type="hidden" name="_token" value="{{ csrf_token('card') }}">
     <input type="hidden" name="revision" value="{{ card.revision|default(0) }}">
     <label>Deck<select name="deck_id" required>{% include 'options.html.twig' with {selected:card.deck_id} %}</select></label>
-    {% include 'card_side_editor.html.twig' with {card, imageFields, side: 'question', rows: 3, placeholder: 'What would you like to remember?'} only %}
-    {% include 'card_side_editor.html.twig' with {card, imageFields, side: 'answer', rows: 6, placeholder: 'Write the answer in your own words…'} only %}
+    {% include 'card_side_editor.html.twig' with {card, imageFields, allowImageUploads, side: 'question', rows: 3, placeholder: 'What would you like to remember?'} only %}
+    {% include 'card_side_editor.html.twig' with {card, imageFields, allowImageUploads, side: 'answer', rows: 6, placeholder: 'Write the answer in your own words…'} only %}
     <label>Tags <small>Comma separated</small><input name="tags" value="{{ card.tags|default('') }}"></label>
     <label>Source <small>Optional reference or URL</small><input name="source" value="{{ card.source|default('') }}" maxlength="1024"></label>
     <div class="row">

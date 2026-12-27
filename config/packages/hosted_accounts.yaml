@@ -1,0 +1,10 @@
+framework:
+    rate_limiter:
+        hosted_account_ip:
+            policy: sliding_window
+            limit: 12
+            interval: '15 minutes'
+        hosted_account_email:
+            policy: sliding_window
+            limit: 4
+            interval: '15 minutes'

@@ -22,13 +22,16 @@ Service --- Repository
             <button type="button" hidden data-card-editor-target="insert" data-action="card-editor#insert">Insert example</button>
         </details>
         {% set alt = card.(side ~ '_image_alt') ?? null %}
+        {% if allowImageUploads or alt is not null %}
         <details {{ alt is not null or imageFields[side].alt|default('') ? 'open' }}>
             <summary>{{ alt is not null ? 'Edit image' : 'Add image' }}</summary>
             {% include 'card_image.html.twig' with {card, side} only %}
+            {% if allowImageUploads %}
             <label>{{ alt is not null ? 'Replace image' : 'Choose image' }}
                 <input type="file" name="{{ side }}_image" accept="image/jpeg,image/png,image/webp" aria-describedby="{{ side }}-image-limit">
             </label>
             <small id="{{ side }}-image-limit">JPEG, PNG or WebP up to 2 MiB. If saving fails, select the file again.</small>
+            {% endif %}
             <label>Image description <small>Alternative text</small>
                 <input name="{{ side }}_image_alt" maxlength="250" value="{{ imageFields[side].alt|default(alt) }}">
             </label>
@@ -36,5 +39,6 @@ Service --- Repository
                 <label class="remove-image"><input type="checkbox" name="{{ side }}_image_remove" value="1" {{ imageFields[side].remove|default(false) ? 'checked' }}> Remove image on save</label>
             {% endif %}
         </details>
+        {% endif %}
     </div>
 </div>

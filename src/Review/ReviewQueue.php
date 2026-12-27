@@ -17,19 +17,20 @@ final readonly class ReviewQueue
     public function __construct(
         private Connection $db,
         private SchedulerInterface $scheduler,
-        private StudyDay $day,
+        private StudySettings $settings,
         private ClockInterface $clock,
     ) {
     }
 
     private function canIntroduce(\DateTimeImmutable $now): bool
     {
+        $day = $this->settings->day();
         $introduced = (int) $this->db->fetchOne(
-            "SELECT count(*) FROM review WHERE previous_state = '{}' AND reviewed_at >= ?",
-            [$this->day->start($now)->format(DATE_ATOM)],
+            "SELECT count(*) FROM review WHERE account_id=recall_collection_account() AND previous_state='{}' AND reviewed_at>=?",
+            [$day->start($now)->format(DATE_ATOM)],
         );
 
-        return $introduced < $this->day->limit;
+        return $introduced < $day->limit;
     }
 
     public function next(?string $deck): ?array
@@ -37,8 +38,8 @@ final readonly class ReviewQueue
         $now = $this->clock->now();
         $row = $this->db->fetchAssociative(Decks::TREE.' SELECT '.Cards::CONTENT.<<<'SQL'
             , t.path, s.memory, s.revision, s.due_at
-            FROM card c JOIN tree t ON t.id=c.deck_id
-            JOIN card_scheduling s ON s.card_id=c.id
+            FROM card c JOIN tree t ON t.account_id=c.account_id AND t.id=c.deck_id
+            JOIN card_scheduling s ON s.account_id=c.account_id AND s.card_id=c.id
             WHERE c.suspended_at IS NULL AND c.archived_at IS NULL
               AND (:deck::uuid IS NULL OR :deck::uuid = ANY(t.ancestors))
               AND (s.due_at <= :now OR (s.due_at IS NULL AND :allowNew = 1))
@@ -66,14 +67,14 @@ final readonly class ReviewQueue
     public function submit(string $card, int $revision, string $submission, Rating $rating): bool
     {
         return $this->db->transactional(function () use ($card, $revision, $submission, $rating): bool {
-            // Serialize the daily quota check across devices for this single owner.
-            $this->db->fetchOne('SELECT pg_advisory_xact_lock(73510)');
+            $this->db->fetchOne('SELECT recall_lock_collection()');
             $row = $this->db->fetchAssociative(<<<'SQL'
-                SELECT s.*, c.deck_id FROM card c JOIN card_scheduling s ON c.id=s.card_id
-                WHERE c.id=? AND c.suspended_at IS NULL AND c.archived_at IS NULL FOR UPDATE OF c,s
+                SELECT s.*, c.deck_id FROM card c JOIN card_scheduling s ON c.account_id=s.account_id AND c.id=s.card_id
+                WHERE c.account_id=recall_collection_account() AND c.id=? AND c.suspended_at IS NULL AND c.archived_at IS NULL
+                FOR UPDATE OF c,s
                 SQL, [$card]);
             if (!$row || $revision !== $row['revision']
-                || $this->db->fetchOne('SELECT 1 FROM review WHERE submission_id=?', [$submission])) {
+                || $this->db->fetchOne('SELECT 1 FROM review WHERE account_id=recall_collection_account() AND submission_id=?', [$submission])) {
                 return false;
             }
             $now = $this->clock->now();
@@ -97,7 +98,7 @@ final readonly class ReviewQueue
             ]);
             $this->db->update('card_scheduling', [
                 'memory' => $json, 'revision' => $revision + 1, 'due_at' => $state['due'],
-            ], ['card_id' => $card]);
+            ], ['account_id' => $row['account_id'], 'card_id' => $card]);
 
             return true;
         });

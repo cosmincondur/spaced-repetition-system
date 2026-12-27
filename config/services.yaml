@@ -3,6 +3,7 @@ parameters:
     env(TRUSTED_PROXIES): '127.0.0.1'
     env(STUDY_TIMEZONE): 'Europe/Bucharest'
     env(NEW_CARD_LIMIT): '10'
+    env(RECALL_PUBLIC_ORIGIN): ''
 
 services:
     _defaults:
@@ -13,6 +14,10 @@ services:
         exclude: ['../src/Entity/', '../src/Kernel.php']
     App\Security\TotpVault:
         arguments: ['%env(TOTP_KEY)%']
+    App\Hosted\RuntimeCheck:
+        arguments:
+            $requireHttpsProxy: '%env(bool:REQUIRE_HTTPS_PROXY)%'
+            $publicOrigin: '%env(RECALL_PUBLIC_ORIGIN)%'
     App\Review\StudyDay:
         arguments: ['%env(STUDY_TIMEZONE)%', '%env(int:NEW_CARD_LIMIT)%']
     app.auth_handler:

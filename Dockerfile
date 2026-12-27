@@ -31,4 +31,4 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && chmod 700 var/sessions/prod && chown -R www-data:www-data var /data /config
 USER www-data
 EXPOSE 8080
-CMD ["sh", "-ec", "php bin/console doctrine:migrations:migrate --no-interaction && exec frankenphp run --config /etc/frankenphp/Caddyfile"]
+CMD ["sh", "bin/start"]
