@@ -10,6 +10,7 @@ use App\Hosted\Billing\BillingConfig;
 use App\Hosted\Retention\RetentionSettings;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 final readonly class RuntimeCheck
 {
     public function __construct(
-        private Connection $db,
+        #[Autowire(lazy: true)] private Connection $db,
         private bool $requireHttpsProxy,
         private string $publicOrigin,
         private AccountSettings $accounts,
