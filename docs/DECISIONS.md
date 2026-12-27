@@ -20,7 +20,7 @@ One owner simplifies authorization. Credentials are mapped by Doctrine ORM. Expl
 
 ## 005 · History and portability
 
-UUIDv7 IDs make exports stable. Current state supports indexed due queries. Immutable review rows and explicit resets allow validation without event sourcing. Permanent deletion is an intentional exception. JSON exports support portability. PostgreSQL dumps preserve identity as well. The initial release used MIT. Decision 007 records the subsequent licensing change.
+UUIDv7 IDs make exports stable. Current state supports indexed due queries. Immutable review rows and explicit resets allow validation without event sourcing. Permanent deletion is an intentional exception. JSON exports support portability. PostgreSQL dumps preserve identity as well. Decision 007 covers licensing and managed hosting.
 
 ## 006 · Shared source and separate deployments
 
@@ -32,6 +32,6 @@ Move the existing personal instance to its own hostname before routing the publi
 
 ## 007 · Public source and commercial hosting
 
-Publish Recall in one public repository under [AGPL-3.0-only](../LICENSE). Earlier MIT grants remain valid. Keep the application code for both modes public, including hosted account management and billing integrations. Charge for operating the managed service. Use the same release artifacts for personal and managed deployments.
+Keep Recall in one public repository under the [MIT license](../LICENSE). Anyone can use, modify and sell the software, including as a hosted service. Include the copyright and permission notices in copies or substantial portions of the software. MIT does not require publishing modifications.
 
-Keep live infrastructure inventories, provider configuration values, signing keys, credentials, personal data and backups outside the public tree and release images. Publish reusable deployment examples, build scripts and the [corresponding source](DEPLOYMENT.md#source-availability) for the deployed version.
+We will develop both modes in public, including hosted account management and billing integrations. Customers pay for operating the managed service, including updates and backups. Keep live infrastructure inventories, provider credentials, signing keys, personal data and backups outside the public tree and release images.

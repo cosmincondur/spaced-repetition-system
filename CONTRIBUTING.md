@@ -6,4 +6,4 @@ Submit focused pull requests in English. Describe the affected deployment modes,
 
 Keep the default installation usable without accounts at external providers. See the [architecture](docs/ARCHITECTURE.md#shared-code-and-deployment-boundaries) and [release plan](docs/ROADMAP.md) before adding hosted functionality.
 
-Submit only work you have the right to contribute under [AGPL-3.0-only](LICENSE). Identify third-party code and retain its license and attribution.
+Submit only work you have the right to contribute under the [MIT license](LICENSE). Identify third-party code and retain its license and attribution.

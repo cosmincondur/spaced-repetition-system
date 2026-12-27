@@ -4,4 +4,4 @@ Keep Recall in one Symfony monolith with a shared codebase for self-hosted and h
 
 Use synthetic fixtures only. Never commit secrets, dumps, logs or real cards. Keep credentials outside images and repositories. Prefer small verifiable commits. Add migrations for schema changes. Run unit, PostgreSQL integration and HTTP tests before delivery. Check mobile layouts and keyboard access when changing templates. Update the relevant docs with code, including export compatibility and recovery steps.
 
-Keep both modes in this public repository under AGPL-3.0-only. Preserve dependency licenses. Keep live infrastructure details private and follow the source availability steps in docs/DEPLOYMENT.md for managed releases. Distinguish available features from planned work in user-facing docs.
+Keep both modes in this public repository under the MIT license. Preserve dependency licenses. Keep live infrastructure details private. Distinguish available features from planned work in user-facing docs.

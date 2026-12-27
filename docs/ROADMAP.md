@@ -2,7 +2,7 @@
 
 Implemented in the repository
 
-- M0–M2. Symfony, FrankenPHP, PostgreSQL migrations, owner provisioning, private login, TOTP and recovery.
+- M0–M2. MIT license, Symfony, FrankenPHP, PostgreSQL migrations, owner provisioning, private login, TOTP and recovery.
 - M3–M5. Manual creation, FSRS-6 reference checks and atomic multi-device review.
 - M6. Compose configuration, Coolify instructions, backup utility and recovery procedure.
 - M7–M10. Hierarchy, editing, search, tags, Markdown and code highlighting, suspension, archival, reset, deletion, JSON v1 and statistics.
@@ -17,7 +17,7 @@ Before daily production use
 
 ## Open-source releases
 
-Recall is available under [AGPL-3.0-only](../LICENSE). Keep the [local setup](../README.md#run-locally) usable from a clean checkout without a hosted account, mail service or Stripe credentials. Before tagging a release, verify owner enrollment, study and JSON export and restore with synthetic cards and images. Document upgrade and rollback steps for changes to storage or configuration.
+Recall is available under the [MIT license](../LICENSE). Keep the [local setup](../README.md#run-locally) usable from a clean checkout without a hosted account, mail service or Stripe credentials. Before tagging a release, verify owner enrollment, study and JSON export and restore with synthetic cards and images. Document upgrade and rollback steps for changes to storage or configuration.
 
 ## Hosted rollout
 
@@ -27,7 +27,7 @@ The existing release supports the private self-hosted workflow. The following wo
 2. Scope collection reads and writes to the authenticated account. Add Symfony Security voters, account-aware database constraints and PostgreSQL row-level security in hosted mode. Verify the legacy self-hosted upgrade. With two synthetic accounts, check that neither can read or change the other's decks, cards, attachments or review history by ID, search, study or export. Run database tests with the hosted application's restricted role. Verify that missing account context denies access and that reusing a connection never carries one account's access into the next request.
 3. Add hosted registration, email verification, password recovery, account retention and Stripe billing. Keep registration and billing disabled until staging verifies isolation, paid plan changes, retries and recovery.
 4. Rehearse the personal instance move. Verify that sign-in, two-factor authentication, card images, review history and export work on the personal hostname. Revoke old personal sessions before reusing the public hostname. Start the hosted service on its separate hostname with a fresh database and confirm that it has no access to the personal database or sessions.
-5. Publish the [matching source](DEPLOYMENT.md#source-availability) and test the download link on login and authenticated pages. Test upgrades, rollback and restoration of an encrypted hosted backup in an isolated environment. Verify import behavior for archives with images.
+5. Test upgrades, rollback and restoration of an encrypted hosted backup in an isolated environment. Verify import behavior for archives with images.
 6. Open registration and billing only after the staging checks pass and the routing rollback has been rehearsed.
 
 ## Future evaluation

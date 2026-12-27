@@ -39,8 +39,8 @@ Open **Diagram** under the question or answer to insert a Markdown example with 
 - [Architecture](docs/ARCHITECTURE.md) · [Domain and JSON format](docs/DOMAIN.md) · [Decisions](docs/DECISIONS.md)
 - [Development](docs/DEVELOPMENT.md) · [Coolify, backup and recovery](docs/DEPLOYMENT.md)
 
+See [Contributing](CONTRIBUTING.md) to submit changes.
+
 ## License
 
-Copyright © 2026 Cosmin Condur. Recall is free software under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). It comes without warranty. Dependencies retain their own licenses.
-
-The [last MIT revision](https://github.com/cosmincondur/spaced-repetition-system/tree/2a9d1412ee8fedd88deec7416c7354e9c4bfb662) and earlier copies distributed under MIT retain their [original terms](https://github.com/cosmincondur/spaced-repetition-system/blob/2a9d1412ee8fedd88deec7416c7354e9c4bfb662/LICENSE). See [Contributing](CONTRIBUTING.md) for patches and [deployment](docs/DEPLOYMENT.md#source-availability) for the source offer.
+[MIT](LICENSE) © 2026 Cosmin Condur. Third-party dependencies retain their respective licenses.

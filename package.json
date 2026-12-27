@@ -1,6 +1,5 @@
 {
   "private": true,
-  "license": "AGPL-3.0-only",
   "scripts": {
     "build": "mkdir -p assets/vendor && cp node_modules/@hotwired/stimulus/dist/stimulus.js assets/vendor/stimulus.js && cp node_modules/@hotwired/turbo/dist/turbo.es2017-esm.js assets/vendor/turbo.js && cp node_modules/@highlightjs/cdn-assets/es/highlight.min.js assets/vendor/highlight.js && tailwindcss -i styles/app.css -o assets/vendor/app.css --minify"
   },

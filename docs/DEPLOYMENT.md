@@ -2,12 +2,6 @@
 
 These instructions cover the current single-owner release. Keep each installation's database, sessions, secrets and backups separate. Do not enable public registration on this schema.
 
-## Source availability
-
-If you modify Recall and let users interact with it over a network, [AGPLv3 section 13](../LICENSE) requires a prominent offer to those users to obtain the corresponding source of your version at no charge. Include your modifications and the scripts needed to build, install and run that version.
-
-For a managed release, build from a clean, published revision. Record the full commit ID alongside the deployed image digest. Provide a visible **Source code** link to the matching source on both login and signed-in screens. A moving branch can diverge from the running image. Verify the download from a user session, rebuild from it and update the link on every upgrade or rollback. The current self-hosted application has no automated source link. Operators of modified deployments must arrange the offer themselves.
-
 Publish configuration examples with placeholders. Keep live environment files, deployment credentials, database snapshots and user content private.
 
 ## First deployment
