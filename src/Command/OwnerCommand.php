@@ -37,7 +37,7 @@ final class OwnerCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $user = $this->em->getRepository(User::class)->findOneBy([]);
+        $user = $this->em->getRepository(User::class)->findOneBy(['isOwner' => true]);
         $enroll = !$user || $input->getOption('reset-2fa');
         if (!$user) {
             $email = strtolower(trim((string) $io->ask('Email')));

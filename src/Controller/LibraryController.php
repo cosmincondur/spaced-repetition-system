@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Library\CardImage;
 use App\Library\Cards;
 use App\Library\Decks;
+use App\Security\CollectionVoter;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -18,6 +19,7 @@ use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Uid\Uuid;
 
+#[Route(defaults: ['_recall_collection' => true])]
 final class LibraryController extends AbstractController
 {
     #[Route('/decks', name: 'decks', methods: ['GET'])]
@@ -35,11 +37,17 @@ final class LibraryController extends AbstractController
         } catch (\DomainException) {
             throw $this->createNotFoundException();
         }
+        if ($id) {
+            $this->denyAccessUnlessGranted($request->isMethod('POST') ? CollectionVoter::EDIT : CollectionVoter::READ, $deck);
+        }
         $error = null;
         if ($request->isMethod('POST')) {
             $data = $request->request;
             $deck = ['name' => trim($data->getString('name')), 'description' => trim($data->getString('description')), 'parent_id' => $data->getString('parent_id') ?: null];
             try {
+                if ($deck['parent_id']) {
+                    $this->denyAccessUnlessGranted(CollectionVoter::MOVE, $decks->find($deck['parent_id']));
+                }
                 $decks->save($id, $deck['name'], $deck['description'], $deck['parent_id']);
 
                 return $this->redirectToRoute('decks', [], 303);
@@ -58,7 +66,10 @@ final class LibraryController extends AbstractController
     public function delete(string $id, Decks $decks): Response
     {
         try {
+            $this->denyAccessUnlessGranted(CollectionVoter::DELETE, $decks->find($id));
             $decks->delete($id);
+        } catch (\DomainException) {
+            throw $this->createNotFoundException();
         } catch (ForeignKeyConstraintViolationException) {
             $this->addFlash('error', 'Only empty decks with no children or review history can be deleted.');
         }
@@ -92,6 +103,9 @@ final class LibraryController extends AbstractController
         } catch (\DomainException) {
             throw $this->createNotFoundException();
         }
+        if ($id) {
+            $this->denyAccessUnlessGranted($request->isMethod('POST') ? CollectionVoter::EDIT : CollectionVoter::READ, $card);
+        }
         $error = null;
         $imageFields = [];
         if ($request->isMethod('POST')) {
@@ -108,6 +122,7 @@ final class LibraryController extends AbstractController
                 ];
             }
             try {
+                $this->denyAccessUnlessGranted(CollectionVoter::MOVE, $decks->find($fields['deck_id']));
                 $images = [];
                 foreach ($imageFields as $side => $imageField) {
                     $column = $side.'_image';
@@ -142,6 +157,7 @@ final class LibraryController extends AbstractController
         if (!$image) {
             throw $this->createNotFoundException();
         }
+        $this->denyAccessUnlessGranted(CollectionVoter::READ, $image);
 
         return new Response(base64_decode($image['data'], true), headers: ['Content-Type' => $image['mime']]);
     }
@@ -151,7 +167,9 @@ final class LibraryController extends AbstractController
     public function change(Request $request, string $id, Cards $cards): Response
     {
         try {
-            $cards->change($id, $request->request->getInt('revision', -1), $request->request->getString('action'));
+            $action = $request->request->getString('action');
+            $this->denyAccessUnlessGranted('delete' === $action ? CollectionVoter::DELETE : CollectionVoter::EDIT, $cards->find($id));
+            $cards->change($id, $request->request->getInt('revision', -1), $action);
         } catch (\DomainException $e) {
             $this->addFlash('error', $e->getMessage());
         }

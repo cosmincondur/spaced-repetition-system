@@ -6,7 +6,13 @@
     <section class="panel stack">
         <h2>Study preferences</h2>
         <p>{{ day.limit }} new cards per day · 04:00 in {{ day.timezone }} · FSRS-6 at 90% target retention.</p>
-        <p class="muted">Your server configuration controls the time zone and daily limit.</p>
+        {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+        <form action="{{ path('settings') }}" method="post" class="stack">
+            <input type="hidden" name="_token" value="{{ csrf_token('study-settings') }}">
+            <label>Time zone<input name="timezone" value="{{ day.timezone }}" placeholder="Europe/Bucharest" required></label>
+            <label>New cards per day<input type="number" name="daily_limit" value="{{ day.limit }}" min="0" max="2147483647" required></label>
+            <button>Save study preferences</button>
+        </form>
         <button data-action="workspace#theme">Switch theme</button>
     </section>
     <section class="panel stack"><h2>Export collection</h2>

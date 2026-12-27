@@ -11,14 +11,19 @@ use App\Library\Decks;
 use App\Portability\CollectionArchive;
 use App\Review\ReviewQueue;
 use App\Review\StudyDay;
+use App\Review\StudySettings;
 use App\Scheduling\FsrsScheduler;
 use App\Scheduling\Rating;
+use App\Security\CollectionScope;
 use App\Security\TotpVault;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
 use Monolog\Handler\TestHandler;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\WithEnvironmentVariable;
+use Psr\Log\NullLogger;
 use Scheb\TwoFactorBundle\Security\Authentication\Exception\InvalidTwoFactorCodeException;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -53,16 +58,23 @@ final class WorkflowTest extends WebTestCase
         $this->db->executeStatement("CREATE SCHEMA $this->schema");
         $this->db->executeStatement("SET search_path TO $this->schema");
         foreach (glob(dirname(__DIR__).'/migrations/Version*.php') as $file) {
-            require_once $file;
-            $class = 'DoctrineMigrations\\'.basename($file, '.php');
-            $migration = new $class($this->db, new \Psr\Log\NullLogger());
-            $migration->up(new \Doctrine\DBAL\Schema\Schema());
-            foreach ($migration->getSql() as $query) {
-                $this->db->executeStatement($query->getStatement());
-            }
+            $this->migrate(basename($file, '.php'), 'up');
         }
         $this->decks = new Decks($this->db);
         $this->cards = new Cards($this->db, $this->decks);
+    }
+
+    private function migrate(string $version, string $direction): void
+    {
+        require_once dirname(__DIR__).'/migrations/'.$version.'.php';
+        $class = 'DoctrineMigrations\\'.$version;
+        $migration = new $class($this->db, new NullLogger());
+        $migration->$direction(new Schema());
+        $this->db->transactional(function () use ($migration): void {
+            foreach ($migration->getSql() as $query) {
+                $this->db->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
+            }
+        });
     }
 
     protected function tearDown(): void
@@ -73,11 +85,11 @@ final class WorkflowTest extends WebTestCase
         parent::tearDown();
     }
 
-    private function owner(array $codes = []): array
+    private function owner(array $codes = [], string $email = 'owner@example.invalid', bool $isOwner = true): array
     {
         $otp = TOTP::create();
         $password = bin2hex(random_bytes(16));
-        $user = new User(Uuid::v7()->toRfc4122(), 'owner@example.invalid');
+        $user = new User(Uuid::v7()->toRfc4122(), $email, $isOwner);
         $user->changePassword(password_hash($password, PASSWORD_DEFAULT));
         $user->enroll(self::getContainer()->get(TotpVault::class)->encrypt($otp->getSecret()), $codes);
         $em = self::getContainer()->get(EntityManagerInterface::class);
@@ -86,6 +98,170 @@ final class WorkflowTest extends WebTestCase
         $em->clear();
 
         return [$user, $password, $otp];
+    }
+
+    private function legacyOwner(): string
+    {
+        $id = Uuid::v7()->toRfc4122();
+        $this->db->insert('app_user', [
+            'id' => $id,
+            'email' => 'legacy@example.invalid',
+            'password' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
+            'encrypted_seed' => self::getContainer()->get(TotpVault::class)->encrypt(TOTP::create()->getSecret()),
+            'backup_codes' => json_encode([hash('sha256', 'synthetic-recovery-code')], JSON_THROW_ON_ERROR),
+        ]);
+
+        return $id;
+    }
+
+    public function testCollectionUpgradePreservesLegacyRowsAndIdentity(): void
+    {
+        $version = 'Version20261227000100';
+        $this->migrate('Version20261227000300', 'down');
+        $this->migrate('Version20261227000200', 'down');
+        $this->migrate($version, 'down');
+        $ownerId = $this->legacyOwner();
+        $deck = $this->db->fetchOne("INSERT INTO deck(id, name) VALUES (uuidv7(), 'Legacy deck') RETURNING id");
+        $card = $this->db->fetchOne(<<<'SQL'
+            INSERT INTO card (id, deck_id, question, answer, question_image)
+            VALUES (uuidv7(), ?, 'Legacy question', 'Legacy answer', '{"alt":"Legacy image"}')
+            RETURNING id
+            SQL, [$deck]);
+        $tag = $this->db->fetchOne("INSERT INTO tag (id, name) VALUES (uuidv7(), 'legacy') RETURNING id");
+        $this->db->insert('card_tag', ['card_id' => $card, 'tag_id' => $tag]);
+        $memory = '{"state":2}';
+        $this->db->insert('card_scheduling', ['card_id' => $card, 'revision' => 3, 'due_at' => '2026-12-27 12:00:00+00', 'memory' => $memory]);
+        $this->db->insert('progress_reset', ['card_id' => $card, 'revision' => 2, 'previous_state' => $memory]);
+        $this->db->insert('review', [
+            'id' => Uuid::v7()->toRfc4122(), 'submission_id' => Uuid::v7()->toRfc4122(),
+            'card_id' => $card, 'deck_id_at_review' => $deck, 'reviewed_at' => '2026-12-26 12:00:00+00',
+            'rating' => 3, 'previous_state' => '{}', 'new_state' => $memory, 'algorithm' => 'FSRS-6', 'revision' => 1,
+        ]);
+        $tables = ['app_user', 'deck', 'card', 'tag', 'card_tag', 'card_scheduling', 'review', 'progress_reset'];
+        $legacy = [];
+        foreach ($tables as $table) {
+            $legacy[$table] = $this->db->fetchOne("SELECT to_jsonb(row) FROM $table row");
+        }
+
+        $this->migrate($version, 'up');
+
+        foreach ($tables as $table) {
+            self::assertSame($legacy[$table], $this->db->fetchOne("SELECT to_jsonb(row) - 'account_id' FROM $table row"), $table);
+            if ('app_user' !== $table) {
+                self::assertSame($ownerId, $this->db->fetchOne("SELECT account_id FROM $table"), $table);
+            }
+        }
+
+        $this->migrate($version, 'down');
+        self::assertSame($legacy['card'], $this->db->fetchOne('SELECT to_jsonb(row) FROM card row'));
+    }
+
+    public function testCollectionUpgradeRefusesOwnerlessLegacyDataAndCanBeRetried(): void
+    {
+        $version = 'Version20261227000100';
+        $this->migrate('Version20261227000300', 'down');
+        $this->migrate('Version20261227000200', 'down');
+        $this->migrate($version, 'down');
+        $deck = $this->db->fetchOne("INSERT INTO deck (id, name) VALUES (uuidv7(), 'Unassigned deck') RETURNING id");
+
+        try {
+            $this->migrate($version, 'up');
+            self::fail('Upgrade accepted a non-empty collection without an owner.');
+        } catch (DriverException $error) {
+            self::assertStringContainsString('Provision the existing collection owner', $error->getMessage());
+        }
+
+        $ownerId = $this->legacyOwner();
+        $this->migrate($version, 'up');
+        self::assertSame($ownerId, $this->db->fetchOne('SELECT account_id FROM deck WHERE id = ?', [$deck]));
+    }
+
+    public function testRestrictedRoleAndHttpKeepCollectionsIndependent(): void
+    {
+        [$first] = $this->owner();
+        [$second] = $this->owner(email: 'student@example.invalid', isOwner: false);
+        $role = $this->schema.'_runtime';
+        $this->db->executeStatement("CREATE ROLE $role NOLOGIN");
+        try {
+            $this->db->executeStatement("GRANT USAGE ON SCHEMA $this->schema TO $role");
+            $this->db->executeStatement("GRANT SELECT ON app_user TO $role");
+            $this->db->executeStatement("GRANT UPDATE (study_timezone, new_card_limit) ON app_user TO $role");
+            $this->db->executeStatement("GRANT SELECT, INSERT, UPDATE, DELETE ON deck, card, tag, card_tag, card_scheduling, review, progress_reset TO $role");
+            $this->db->executeStatement("SET ROLE $role");
+            $scope = self::getContainer()->get(CollectionScope::class);
+            $firstId = $first->getId();
+            $secondId = $second->getId();
+            [$deck, $card] = $scope->run($firstId, function (): array {
+                $this->decks->save(null, 'Private deck', '', null);
+                $deck = $this->decks->options()[0]['id'];
+                $this->cards->save(null, [
+                    'question' => 'First private question', 'answer' => 'First private answer',
+                    'deck_id' => $deck, 'source' => '',
+                ], 'private', 0);
+
+                return [$deck, $this->cards->search('', '', null, '', 1)[0]['id']];
+            });
+            self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM card'));
+            self::assertNull($this->db->fetchOne('SELECT recall_session_account()'));
+            $scope->run($secondId, function () use ($card): void {
+                self::assertSame([], $this->cards->search('', '', null, '', 1));
+                self::assertSame(0, $this->db->executeStatement("UPDATE card SET question='Changed' WHERE id=?", [$card]));
+            });
+            try {
+                $scope->run($secondId, fn () => $this->db->insert('deck', [
+                    'id' => Uuid::v7()->toRfc4122(), 'name' => 'Wrong account', 'account_id' => $firstId,
+                ]));
+                self::fail('PostgreSQL allowed a write into another account.');
+            } catch (DriverException $error) {
+                self::assertSame('42501', $error->getSQLState());
+                self::assertNull($this->db->fetchOne('SELECT recall_session_account()'));
+            }
+
+            $this->client->loginUser($second);
+            foreach (['/cards/edit/'.$card, '/cards/'.$card.'/image/question', '/decks/edit/'.$deck, '/?deck='.$deck] as $path) {
+                $this->client->request('GET', $path);
+                self::assertResponseStatusCodeSame(404);
+            }
+            foreach (['/cards?q=First&account_id='.$firstId, '/statistics', '/'] as $path) {
+                $this->client->request('GET', $path);
+                self::assertResponseIsSuccessful();
+                self::assertStringNotContainsString('First private question', $this->client->getResponse()->getContent());
+            }
+            $this->client->request('GET', '/settings');
+            $this->client->submitForm('Download JSON');
+            self::assertResponseIsSuccessful();
+            self::assertSame([], json_decode($this->client->getInternalResponse()->getContent(), flags: JSON_THROW_ON_ERROR)->card);
+
+            $archive = self::getContainer()->get(CollectionArchive::class);
+            $json = '';
+            $archive->export(static function (string $chunk) use (&$json): void {
+                $json .= $chunk;
+            }, $firstId);
+            self::assertStringNotContainsString('account_id', $json);
+            $scope->run($secondId, fn () => $archive->restore($json));
+            $scope->run($secondId, function () use ($card, $deck): void {
+                $this->cards->save($card, [
+                    'question' => 'Second question', 'answer' => 'Second answer',
+                    'deck_id' => $deck, 'source' => '',
+                ], 'private', 0);
+                self::assertSame('Second question', $this->cards->find($card)['question']);
+            });
+            $scope->run($firstId, function () use ($card): void {
+                self::assertSame('First private question', $this->cards->find($card)['question']);
+            });
+            $this->client->request('GET', '/settings');
+            $this->client->submitForm('Save study preferences', ['timezone' => 'UTC', 'daily_limit' => '0']);
+            self::assertResponseRedirects('/settings', 303);
+            $settings = self::getContainer()->get(StudySettings::class);
+            self::assertSame(0, $scope->run($secondId, fn () => $settings->day())->limit);
+            self::assertSame('UTC', $scope->run($secondId, fn () => $settings->day())->timezone);
+            self::assertGreaterThan(0, $scope->run($firstId, fn () => $settings->day())->limit);
+            self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM card'));
+        } finally {
+            $this->db->executeStatement('RESET ROLE');
+            $this->db->executeStatement("DROP OWNED BY $role");
+            $this->db->executeStatement("DROP ROLE $role");
+        }
     }
 
     private function startLogin(string $password): void
@@ -241,11 +417,11 @@ final class WorkflowTest extends WebTestCase
 
     public function testRecoveryAndOwnerResetAfterKeyLoss(): void
     {
-        $this->fixture();
         $command = new CommandTester((new Application(self::$kernel))->find('app:owner'));
         $password = bin2hex(random_bytes(16));
         $result = $command->run([], ['owner@example.invalid', $password, $password]);
         self::assertSame(0, $result->statusCode);
+        $this->fixture();
         $id = $this->db->fetchOne('SELECT id FROM app_user');
         $oldVault = new TotpVault(bin2hex(random_bytes(32)));
         $this->db->update('app_user', ['encrypted_seed' => $oldVault->encrypt(TOTP::create()->getSecret())], ['id' => $id]);
@@ -313,10 +489,10 @@ final class WorkflowTest extends WebTestCase
 
     public function testCardImageFollowsTheAnswerAndSurvivesExport(): void
     {
+        [$user] = $this->owner();
         $this->decks->save(null, 'Media', '', null);
         $deck = $this->decks->options()[0]['id'];
         $url = '/cards/edit?deck='.$deck;
-        [$user] = $this->owner();
         $this->client->loginUser($user);
         $bytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=', true);
         $file = tempnam(sys_get_temp_dir(), 'recall-image-');
@@ -456,6 +632,7 @@ final class WorkflowTest extends WebTestCase
 
     public function testArchiveBatchesAndInterruptedWrite(): void
     {
+        $this->owner();
         $this->fixture();
         $this->db->executeStatement(<<<'SQL'
             INSERT INTO card (id, deck_id, question, answer)
@@ -489,6 +666,7 @@ final class WorkflowTest extends WebTestCase
 
     public function testCycleRejected(): void
     {
+        $this->owner();
         $parent = $this->fixture();
         $this->expectException(\DomainException::class);
         $this->decks->save($parent, 'Loop', '', $this->decks->all()[1]['id']);
@@ -496,11 +674,13 @@ final class WorkflowTest extends WebTestCase
 
     public function testQueueHistoryAndLosslessRestore(): void
     {
+        $this->owner();
         $parent = $this->fixture();
         $clock = new MockClock('2026-01-01 09:00 UTC');
         $day = new StudyDay('Europe/Bucharest', 1);
         $scheduler = new FsrsScheduler();
-        $queue = new ReviewQueue($this->db, $scheduler, $day, $clock);
+        $settings = new StudySettings($this->db, $day);
+        $queue = new ReviewQueue($this->db, $scheduler, $settings, $clock);
         $card = $queue->next($parent);
         self::assertCount(2, $this->cards->search('', 'new', $parent, 'php', 1));
         self::assertTrue($queue->submit($card['id'], 0, $card['submission'], Rating::Again));
@@ -518,8 +698,9 @@ final class WorkflowTest extends WebTestCase
         self::assertSame($card['id'], $queue->next(null)['id']);
         $this->cards->change($card['id'], 4, 'reset');
         self::assertNull($this->cards->find($card['id'])['due_at']);
-        $archive = new CollectionArchive($this->db, $scheduler, $day);
-        $command = new CommandTester(new ArchiveCommand($archive));
+        $scope = new CollectionScope($this->db);
+        $archive = new CollectionArchive($this->db, $scheduler, $settings, $scope);
+        $command = new CommandTester(new ArchiveCommand($archive, $scope));
         $result = $command->run(['operation' => 'export']);
         self::assertSame(0, $result->statusCode);
         $json = $result->getOutput();
@@ -545,8 +726,10 @@ final class WorkflowTest extends WebTestCase
 
     public function testDatabaseFailureRollsBackReview(): void
     {
+        $this->owner();
         $this->fixture();
-        $queue = new ReviewQueue($this->db, new FsrsScheduler(), new StudyDay('UTC', 10), new MockClock());
+        $settings = new StudySettings($this->db, new StudyDay('UTC', 10));
+        $queue = new ReviewQueue($this->db, new FsrsScheduler(), $settings, new MockClock());
         $card = $queue->next(null);
         $this->db->executeStatement('ALTER TABLE card_scheduling ADD CONSTRAINT simulate_failure CHECK (revision = 0)');
         try {
@@ -560,6 +743,7 @@ final class WorkflowTest extends WebTestCase
 
     public function testEditArchiveAndDeleteWithStaleBrowser(): void
     {
+        $this->owner();
         $this->fixture();
         $card = $this->cards->search('One', 'new', null, '', 1)[0];
         $id = $card['id'];

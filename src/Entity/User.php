@@ -27,6 +27,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
     #[ORM\Column]
     private string $encryptedSeed;
 
+    #[ORM\Column(options: ['default' => true])]
+    private bool $isOwner;
+
     /** @var list<string> */
     #[ORM\Column(type: 'json')]
     private array $backupCodes = [];
@@ -34,10 +37,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
     /** @var (\Closure(string): TotpConfiguration)|null */
     private ?\Closure $unlock = null;
 
-    public function __construct(string $id, string $email)
+    public function __construct(string $id, string $email, bool $isOwner = true)
     {
         $this->id = $id;
         $this->email = $email;
+        $this->isOwner = $isOwner;
     }
 
     public function getId(): string

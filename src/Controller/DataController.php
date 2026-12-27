@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\User;
 use App\Portability\CollectionArchive;
-use App\Review\StudyDay;
+use App\Review\StudySettings;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,22 +14,41 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
+#[Route(defaults: ['_recall_collection' => true])]
 final class DataController extends AbstractController
 {
-    #[Route('/settings', name: 'settings', methods: ['GET'])]
-    public function settings(StudyDay $day): Response
+    #[Route('/settings', name: 'settings', methods: ['GET', 'POST'])]
+    #[IsCsrfTokenValid('study-settings', methods: ['POST'])]
+    public function settings(Request $request, StudySettings $study): Response
     {
-        return $this->render('settings.html.twig', ['day' => $day]);
+        $error = null;
+        if ($request->isMethod('POST')) {
+            try {
+                $study->update(trim($request->request->getString('timezone')), $request->request->getString('daily_limit'));
+                $this->addFlash('info', 'Study preferences saved.');
+
+                return $this->redirectToRoute('settings', [], 303);
+            } catch (\DomainException $exception) {
+                $error = $exception->getMessage();
+            }
+        }
+
+        return $this->render('settings.html.twig', ['day' => $study->day(), 'error' => $error], new Response(status: $error ? 422 : 200));
     }
 
     #[Route('/export', name: 'export', methods: ['POST'])]
     #[IsCsrfTokenValid('export')]
     public function export(CollectionArchive $archive): Response
     {
-        return new StreamedResponse(static function () use ($archive): void {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
+        return new StreamedResponse(static function () use ($archive, $user): void {
             $archive->export(static function (string $chunk): void {
                 echo $chunk;
-            });
+            }, $user->getId());
         }, 200, [
             'Content-Type' => 'application/json',
             'Content-Disposition' => 'attachment; filename="recall-'.gmdate('Y-m-d').'.json"',

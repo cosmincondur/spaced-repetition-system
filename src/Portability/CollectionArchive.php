@@ -6,9 +6,10 @@ namespace App\Portability;
 
 use App\Library\CardImage;
 use App\Library\Decks;
-use App\Review\StudyDay;
+use App\Review\StudySettings;
 use App\Scheduling\Rating;
 use App\Scheduling\SchedulerInterface;
+use App\Security\CollectionScope;
 use Doctrine\DBAL\Connection;
 
 final readonly class CollectionArchive
@@ -25,20 +26,27 @@ final readonly class CollectionArchive
 
     private const IMAGE_FIELDS = ' question_image answer_image';
 
-    public function __construct(private Connection $db, private SchedulerInterface $scheduler, private StudyDay $day)
+    public function __construct(
+        private Connection $db,
+        private SchedulerInterface $scheduler,
+        private StudySettings $study,
+        private CollectionScope $scope,
+    )
     {
     }
 
     private function settings(): array
     {
-        return ['timezone' => $this->day->timezone, 'new_card_limit' => $this->day->limit, 'day_start' => 4];
+        $day = $this->study->day();
+
+        return ['timezone' => $day->timezone, 'new_card_limit' => $day->limit, 'day_start' => 4];
     }
 
     /** @param callable(string): void $write */
-    public function export(callable $write): void
+    public function export(callable $write, ?string $accountId = null): void
     {
-        $this->db->transactional(function () use ($write): void {
-            $this->db->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+        $accountId ??= $this->scope->resolve(null) ?? throw new \DomainException('Provision an owner before exporting a collection.');
+        $this->scope->run($accountId, function () use ($write): void {
             $header = json_encode([
                 'format' => 'recall', 'version' => 2, 'exported_at' => gmdate(DATE_ATOM),
                 'settings' => $this->settings(), 'scheduler' => $this->scheduler->configuration(),
@@ -49,7 +57,9 @@ final readonly class CollectionArchive
             foreach (self::tables(2) as $table => $fields) {
                 $columns = str_replace(' ', ', ', $fields);
                 $this->db->executeStatement("DECLARE archive_rows NO SCROLL CURSOR FOR
-                    SELECT row_to_json(r) FROM (SELECT $columns FROM $table ORDER BY 1, 2) r");
+                    SELECT row_to_json(r) FROM (
+                        SELECT $columns FROM $table WHERE account_id=recall_collection_account() ORDER BY 1, 2
+                    ) r");
                 $write(',"'.$table.'":[');
                 $separator = '';
                 $batchSize = 'card' === $table ? 8 : 256;
@@ -60,7 +70,7 @@ final readonly class CollectionArchive
                 $this->db->executeStatement('CLOSE archive_rows');
                 $write(']');
             }
-        });
+        }, readOnly: true);
         $write('}');
     }
 
@@ -75,8 +85,13 @@ final readonly class CollectionArchive
         }
 
         $this->db->transactional(function () use ($archive, $version): void {
-            $this->db->executeStatement('LOCK TABLE deck, card, tag, card_tag, card_scheduling, review, progress_reset IN EXCLUSIVE MODE');
-            if ($this->db->fetchOne('SELECT EXISTS(SELECT FROM deck UNION ALL SELECT FROM tag)')) {
+            $this->db->fetchOne('SELECT recall_lock_collection()');
+            if ($this->db->fetchOne(<<<'SQL'
+                SELECT EXISTS(
+                    SELECT FROM deck WHERE account_id=recall_collection_account()
+                    UNION ALL SELECT FROM tag WHERE account_id=recall_collection_account()
+                )
+                SQL)) {
                 throw new \DomainException('Restore requires an empty collection. No data was changed.');
             }
             $this->db->executeStatement("SET LOCAL statement_timeout = '30s'");
@@ -120,20 +135,24 @@ final readonly class CollectionArchive
         $invalid = $this->db->fetchOne(Decks::TREE.<<<'SQL'
 
             , changes AS (
-                SELECT card_id, revision, reviewed_at, previous_state, new_state FROM review
+                SELECT card_id, revision, reviewed_at, previous_state, new_state FROM review WHERE account_id=recall_collection_account()
                 UNION ALL
-                SELECT card_id, revision, reset_at, previous_state, '{}'::jsonb FROM progress_reset
+                SELECT card_id, revision, reset_at, previous_state, '{}'::jsonb FROM progress_reset WHERE account_id=recall_collection_account()
             ), history AS (
                 SELECT *, lag(new_state) OVER w AS prior, lag(reviewed_at) OVER w AS prior_date,
                     row_number() OVER (PARTITION BY card_id ORDER BY revision DESC) AS position
                 FROM changes WINDOW w AS (PARTITION BY card_id ORDER BY revision)
             )
-            SELECT (SELECT count(*) FROM deck) <> (SELECT count(*) FROM tree)
-                OR EXISTS (SELECT FROM card c LEFT JOIN card_scheduling s ON c.id=s.card_id WHERE s.card_id IS NULL)
+            SELECT (SELECT count(*) FROM deck WHERE account_id=recall_collection_account()) <> (SELECT count(*) FROM tree)
+                OR EXISTS (
+                    SELECT FROM card c LEFT JOIN card_scheduling s ON c.id=s.card_id AND c.account_id=s.account_id
+                    WHERE c.account_id=recall_collection_account() AND s.card_id IS NULL
+                )
                 OR EXISTS (
                     SELECT FROM card_scheduling s LEFT JOIN history r ON r.card_id=s.card_id AND r.position=1
-                    WHERE s.memory <> coalesce(r.new_state, '{}'::jsonb) OR s.revision < r.revision
-                       OR s.due_at IS DISTINCT FROM (s.memory->>'due')::timestamptz
+                    WHERE s.account_id=recall_collection_account()
+                      AND (s.memory <> coalesce(r.new_state, '{}'::jsonb) OR s.revision < r.revision
+                           OR s.due_at IS DISTINCT FROM (s.memory->>'due')::timestamptz)
                 )
                 OR EXISTS (
                     SELECT FROM history h
@@ -145,7 +164,7 @@ final readonly class CollectionArchive
             throw new \DomainException('Broken deck hierarchy, history or schedule.');
         }
 
-        foreach ($this->db->iterateAssociative('SELECT * FROM review ORDER BY card_id, revision') as $row) {
+        foreach ($this->db->iterateAssociative('SELECT * FROM review WHERE account_id=recall_collection_account() ORDER BY card_id, revision') as $row) {
             $old = json_decode($row['previous_state'], true, flags: JSON_THROW_ON_ERROR);
             $expected = $this->scheduler->review($old, Rating::from($row['rating']), new \DateTimeImmutable($row['reviewed_at']));
             $actual = json_decode($row['new_state'], true, flags: JSON_THROW_ON_ERROR);

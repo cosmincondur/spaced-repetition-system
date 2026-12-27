@@ -10,15 +10,17 @@ use Symfony\Component\Uid\Uuid;
 final readonly class Cards
 {
     public const CONTENT = <<<'SQL'
-        c.id, c.deck_id, c.question, c.answer, c.source, c.created_at, c.updated_at, c.suspended_at, c.archived_at,
+        c.account_id, c.id, c.deck_id, c.question, c.answer, c.source, c.created_at, c.updated_at, c.suspended_at, c.archived_at,
         c.question_image->>'alt' AS question_image_alt, c.answer_image->>'alt' AS answer_image_alt
         SQL;
 
     private const DETAILS = <<<'SQL'
         , t.path, s.revision, s.due_at,
             (SELECT string_agg(g.name, ', ' ORDER BY g.name) FROM tag g
-             JOIN card_tag ct ON ct.tag_id=g.id WHERE ct.card_id=c.id) AS tags
-        FROM card c JOIN tree t ON t.id=c.deck_id JOIN card_scheduling s ON c.id=s.card_id
+             JOIN card_tag ct ON ct.account_id=g.account_id AND ct.tag_id=g.id
+             WHERE ct.account_id=c.account_id AND ct.card_id=c.id) AS tags
+        FROM card c JOIN tree t ON t.account_id=c.account_id AND t.id=c.deck_id
+        JOIN card_scheduling s ON s.account_id=c.account_id AND s.card_id=c.id
         SQL;
 
     public function __construct(private Connection $db, private Decks $decks)
@@ -44,7 +46,10 @@ final readonly class Cards
 
         return $this->db->fetchAllAssociative(Decks::TREE.' SELECT '.self::CONTENT.self::DETAILS." WHERE $statusSql ".<<<'SQL'
             AND (:deck::uuid IS NULL OR :deck::uuid = ANY(t.ancestors))
-            AND (:tag = '' OR EXISTS (SELECT 1 FROM card_tag l JOIN tag g ON g.id=l.tag_id WHERE l.card_id=c.id AND g.name=:tag))
+            AND (:tag = '' OR EXISTS (
+                SELECT FROM card_tag l JOIN tag g ON g.account_id=l.account_id AND g.id=l.tag_id
+                WHERE l.account_id=c.account_id AND l.card_id=c.id AND g.name=:tag
+            ))
             AND concat_ws(' ', c.question, c.answer, c.source) ILIKE :pattern
             ORDER BY c.created_at DESC, c.id DESC LIMIT 31 OFFSET :start
             SQL, ['deck' => $deck, 'tag' => mb_strtolower($tag), 'pattern' => '%'.addcslashes($query, '\\%_').'%', 'start' => ($page - 1) * 30]);
@@ -56,14 +61,18 @@ final readonly class Cards
             'question' => 'question_image',
             'answer' => 'answer_image',
         };
-        $image = $this->db->fetchOne("SELECT $column FROM card WHERE id=?", [$id]);
+        $row = $this->db->fetchAssociative(
+            "SELECT account_id, $column AS image FROM card WHERE account_id=recall_collection_account() AND id=?",
+            [$id],
+        );
 
-        return $image ? json_decode($image, true, flags: JSON_THROW_ON_ERROR) : null;
+        return $row && $row['image']
+            ? ['account_id' => $row['account_id']] + json_decode($row['image'], true, flags: JSON_THROW_ON_ERROR)
+            : null;
     }
 
     public function save(?string $id, array $data, string $tags, int $revision, array $images = []): void
     {
-        $this->decks->find($data['deck_id']);
         if ('' === $data['question'] || '' === $data['answer'] || mb_strlen($data['source']) > 1024) {
             throw new \DomainException('Enter a question, answer and an optional source up to 1024 characters.');
         }
@@ -72,14 +81,17 @@ final readonly class Cards
             throw new \DomainException('Use up to 30 tags of 60 characters each.');
         }
         $this->db->transactional(function () use ($id, $data, $names, $revision, $images): void {
+            $this->db->fetchOne('SELECT recall_lock_collection()');
+            $this->decks->find($data['deck_id']);
+            $accountId = $this->db->fetchOne('SELECT recall_collection_account()');
             if (!$id) {
                 $id = Uuid::v7()->toRfc4122();
                 $this->db->insert('card', ['id' => $id] + $data);
                 $this->db->insert('card_scheduling', ['card_id' => $id]);
             } else {
-                $this->db->update('card', $data + ['updated_at' => 'now'], ['id' => $id]);
-                $this->advanceRevision($id, $revision);
-                $this->db->delete('card_tag', ['card_id' => $id]);
+                $this->db->update('card', $data + ['updated_at' => 'now'], ['account_id' => $accountId, 'id' => $id]);
+                $this->advanceRevision($accountId, $id, $revision);
+                $this->db->delete('card_tag', ['account_id' => $accountId, 'card_id' => $id]);
             }
             foreach (['question_image', 'answer_image'] as $column) {
                 if (!array_key_exists($column, $images)) {
@@ -89,16 +101,16 @@ final readonly class Cards
                 if (is_string($image)) {
                     // Edit the description without reading or rewriting the image data in PHP.
                     $this->db->executeStatement(
-                        "UPDATE card SET $column = jsonb_set($column, '{alt}', to_jsonb(?::text)) WHERE id=?",
-                        [$image, $id],
+                        "UPDATE card SET $column = jsonb_set($column, '{alt}', to_jsonb(?::text)) WHERE account_id=? AND id=?",
+                        [$image, $accountId, $id],
                     );
                 } else {
-                    $this->db->update('card', [$column => null === $image ? null : json_encode($image, JSON_THROW_ON_ERROR)], ['id' => $id]);
+                    $this->db->update('card', [$column => null === $image ? null : json_encode($image, JSON_THROW_ON_ERROR)], ['account_id' => $accountId, 'id' => $id]);
                 }
             }
             sort($names);
             foreach ($names as $name) {
-                $tagId = $this->db->fetchOne('INSERT INTO tag(id,name) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET name=excluded.name RETURNING id', [Uuid::v7()->toRfc4122(), $name]);
+                $tagId = $this->db->fetchOne('INSERT INTO tag(id,name) VALUES (?,?) ON CONFLICT(account_id,name) DO UPDATE SET name=excluded.name RETURNING id', [Uuid::v7()->toRfc4122(), $name]);
                 $this->db->insert('card_tag', ['tag_id' => $tagId, 'card_id' => $id]);
             }
             $this->removeUnusedTags();
@@ -107,12 +119,15 @@ final readonly class Cards
 
     private function removeUnusedTags(): void
     {
-        $this->db->executeStatement('DELETE FROM tag WHERE NOT EXISTS (SELECT 1 FROM card_tag WHERE tag_id=tag.id)');
+        $this->db->executeStatement(<<<'SQL'
+            DELETE FROM tag WHERE account_id=recall_collection_account()
+                AND NOT EXISTS (SELECT FROM card_tag WHERE account_id=tag.account_id AND tag_id=tag.id)
+            SQL);
     }
 
-    private function advanceRevision(string $id, int $revision): void
+    private function advanceRevision(string $accountId, string $id, int $revision): void
     {
-        if (!$this->db->executeStatement('UPDATE card_scheduling SET revision=revision+1 WHERE card_id=? AND revision=?', [$id, $revision])) {
+        if (!$this->db->executeStatement('UPDATE card_scheduling SET revision=revision+1 WHERE account_id=? AND card_id=? AND revision=?', [$accountId, $id, $revision])) {
             throw new \DomainException('This card has changed. Reload before editing again.');
         }
     }
@@ -120,19 +135,21 @@ final readonly class Cards
     public function change(string $id, int $revision, string $action): void
     {
         $this->db->transactional(function () use ($id, $revision, $action): void {
-            $card = $this->db->fetchAssociative('SELECT archived_at FROM card WHERE id=? FOR UPDATE', [$id]);
-            $this->advanceRevision($id, $revision);
+            $this->db->fetchOne('SELECT recall_lock_collection()');
+            $accountId = $this->db->fetchOne('SELECT recall_collection_account()');
+            $card = $this->db->fetchAssociative('SELECT archived_at FROM card WHERE account_id=? AND id=? FOR UPDATE', [$accountId, $id]);
+            $this->advanceRevision($accountId, $id, $revision);
             if ('reset' === $action) {
                 $this->db->executeStatement(<<<'SQL'
                     INSERT INTO progress_reset(card_id, revision, previous_state)
-                    SELECT card_id, revision, memory FROM card_scheduling WHERE card_id=? AND due_at IS NOT NULL
-                    SQL, [$id]);
-                $this->db->update('card_scheduling', ['memory' => '{}', 'due_at' => null], ['card_id' => $id]);
+                    SELECT card_id, revision, memory FROM card_scheduling WHERE account_id=? AND card_id=? AND due_at IS NOT NULL
+                    SQL, [$accountId, $id]);
+                $this->db->update('card_scheduling', ['memory' => '{}', 'due_at' => null], ['account_id' => $accountId, 'card_id' => $id]);
 
                 return;
             }
             if ('delete' === $action && $card['archived_at']) {
-                $this->db->delete('card', ['id' => $id]);
+                $this->db->delete('card', ['account_id' => $accountId, 'id' => $id]);
                 $this->removeUnusedTags();
 
                 return;
@@ -144,7 +161,7 @@ final readonly class Cards
                 'restore' => ['archived_at' => null],
                 default => throw new \DomainException('Unsupported action.'),
             };
-            $this->db->update('card', $fields + ['updated_at' => 'now'], ['id' => $id]);
+            $this->db->update('card', $fields + ['updated_at' => 'now'], ['account_id' => $accountId, 'id' => $id]);
         });
     }
 }
