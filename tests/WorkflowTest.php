@@ -19,10 +19,13 @@ use OTPHP\TOTP;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Uid\Uuid;
 
 final class WorkflowTest extends WebTestCase
 {
+    use ClockSensitiveTrait;
+
     private Connection $db;
     private KernelBrowser $client;
     private string $schema;
@@ -147,6 +150,91 @@ final class WorkflowTest extends WebTestCase
         self::assertResponseRedirects('/login');
         $this->client->request('GET', '/cards');
         self::assertResponseRedirects('/login');
+    }
+
+    public function testRememberedBrowserRequiresVerifiedOptInAndHasAFixedDeadline(): void
+    {
+        $clock = self::mockTime();
+        [$user, $password] = $this->createSessionOwner();
+        $this->startSessionLogin($user, $password);
+        $jar = $this->client->getCookieJar();
+        $pending = $jar->all()[0];
+        self::assertNull($pending->getExpiresTime());
+        $this->client->submitForm('Verify', ['_auth_code' => 'invalid', 'remember_browser' => '1']);
+        self::assertNull($jar->all()[0]->getExpiresTime());
+        $this->client->followRedirect();
+        $this->client->submitForm('Verify', ['_auth_code' => 'first-code', 'remember_browser' => '1']);
+        self::assertResponseRedirects('/');
+
+        $saved = $jar->all()[0];
+        self::assertNotSame($pending->getValue(), $saved->getValue());
+        self::assertTrue($saved->isSecure());
+        self::assertTrue($saved->isHttpOnly());
+        self::assertSame($clock->now()->getTimestamp() + 60 * 86400, (int) $saved->getExpiresTime());
+        $this->client->restart();
+        $jar->set($saved);
+        $clock->sleep(60 * 86400 - 1);
+        $this->client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+        self::assertResponseNotHasHeader('Set-Cookie');
+        $clock->sleep(1);
+        $this->client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
+    }
+
+    public function testSignOutAndPasswordChangeRevokeRememberedSessions(): void
+    {
+        [$user, $password] = $this->createSessionOwner();
+        $this->startSessionLogin($user, $password);
+        $this->client->submitForm('Verify', ['_auth_code' => 'first-code', 'remember_browser' => '1']);
+        self::assertResponseRedirects('/');
+        $jar = $this->client->getCookieJar();
+        $saved = $jar->all()[0];
+        $this->client->request('GET', '/settings');
+        $this->client->submitForm('Sign out');
+        $jar->set($saved);
+        $this->client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
+
+        $this->startSessionLogin($user, $password);
+        $this->client->submitForm('Verify', ['_auth_code' => 'second-code', 'remember_browser' => '1']);
+        self::assertResponseRedirects('/');
+        $this->db->update('app_user', ['password' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT)], ['id' => $user->getId()]);
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
+    }
+
+    public function testSecureSignInWithoutOptInUsesABrowserSessionCookie(): void
+    {
+        [$user, $password] = $this->createSessionOwner();
+        $this->startSessionLogin($user, $password);
+        $this->client->submitForm('Verify', ['_auth_code' => 'first-code']);
+        self::assertResponseRedirects('/');
+        self::assertNull($this->client->getCookieJar()->all()[0]->getExpiresTime());
+    }
+
+    private function createSessionOwner(): array
+    {
+        $password = bin2hex(random_bytes(16));
+        $user = new User(Uuid::v7()->toRfc4122(), 'owner@example.invalid');
+        $user->changePassword(password_hash($password, PASSWORD_DEFAULT));
+        $user->enroll(self::getContainer()->get(TotpVault::class)->encrypt(TOTP::create()->getSecret()), ['first-code', 'second-code']);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->persist($user);
+        $em->flush();
+        $em->clear();
+
+        return [$user, $password];
+    }
+
+    private function startSessionLogin(User $user, string $password): void
+    {
+        $this->client->setServerParameter('HTTPS', 'on');
+        $this->client->request('GET', 'https://localhost/login');
+        $this->client->submitForm('Sign in', ['_username' => $user->getUserIdentifier(), '_password' => $password]);
+        self::assertResponseRedirects('/2fa');
+        $this->client->followRedirect();
     }
 
     private function fixture(): string
