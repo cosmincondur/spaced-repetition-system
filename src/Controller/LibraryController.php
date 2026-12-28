@@ -6,9 +6,12 @@ namespace App\Controller;
 
 use App\Library\Cards;
 use App\Library\Decks;
+use App\Library\DiagramRenderer;
+use App\Library\Markdown;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -83,7 +86,7 @@ final class LibraryController extends AbstractController
 
     #[Route('/cards/edit/{id}', name: 'card_edit', requirements: ['id' => Requirement::UUID], methods: ['GET', 'POST'])]
     #[IsCsrfTokenValid('card', methods: ['POST'])]
-    public function edit(Request $request, Cards $cards, Decks $decks, ?string $id = null): Response
+    public function edit(Request $request, Cards $cards, Decks $decks, Markdown $markdown, ?string $id = null): Response
     {
         try {
             $card = $id ? $cards->find($id) : ['deck_id' => $request->query->getString('deck') ?: $request->getSession()->get('last_deck')];
@@ -91,6 +94,7 @@ final class LibraryController extends AbstractController
             throw $this->createNotFoundException();
         }
         $error = null;
+        $diagrams = [];
         if ($request->isMethod('POST')) {
             $data = $request->request;
             $fields = [];
@@ -98,8 +102,17 @@ final class LibraryController extends AbstractController
                 $fields[$name] = trim($data->getString($name));
             }
             $tags = $data->getString('tags');
+            foreach (['question', 'answer'] as $side) {
+                if ($data->has($side.'_diagram')) {
+                    $diagrams[$side] = trim($data->getString($side.'_diagram'));
+                }
+            }
             try {
-                $cards->save($id, $fields, $tags, $data->getInt('revision', -1));
+                $content = $fields;
+                foreach ($diagrams as $side => $diagram) {
+                    $content[$side] = $markdown->withDiagram($fields[$side], $diagram);
+                }
+                $cards->save($id, $content, $tags, $data->getInt('revision', -1));
                 $request->getSession()->set('last_deck', $fields['deck_id']);
                 $this->addFlash('info', 'Card saved.');
 
@@ -110,7 +123,29 @@ final class LibraryController extends AbstractController
             }
         }
 
-        return $this->render('card_form.html.twig', compact('id', 'card', 'error') + ['decks' => $decks->all()], new Response(status: $error ? 422 : 200));
+        foreach (['question', 'answer'] as $side) {
+            if (!isset($diagrams[$side])) {
+                [$card[$side], $diagrams[$side]] = $markdown->splitDiagram($card[$side] ?? '');
+            }
+        }
+
+        return $this->render('card_form.html.twig', compact('id', 'card', 'error', 'diagrams') + ['decks' => $decks->all()], new Response(status: $error ? 422 : 200));
+    }
+
+    #[Route('/cards/diagram-preview', name: 'card_diagram_preview', methods: ['POST'])]
+    #[IsCsrfTokenValid('card')]
+    public function diagramPreview(Request $request, DiagramRenderer $renderer): JsonResponse
+    {
+        $source = trim($request->request->getString('source'));
+        if ('' === $source) {
+            return $this->json(['html' => '', 'message' => 'Enter a connection in Edit to preview the diagram.']);
+        }
+
+        $html = strlen($source) <= 16384 ? $renderer->renderSource($source) : null;
+
+        return null === $html
+            ? $this->json(['html' => '', 'message' => DiagramRenderer::INVALID_SOURCE], 422)
+            : $this->json(['html' => $html, 'message' => 'Diagram preview ready.']);
     }
 
     #[Route('/cards/{id}/change', name: 'card_change', requirements: ['id' => Requirement::UUID], methods: ['POST'])]

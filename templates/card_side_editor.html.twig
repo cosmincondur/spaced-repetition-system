@@ -1,0 +1,33 @@
+<div class="card-side">
+    <label>{{ side|capitalize }}
+        {% if side == 'answer' %}<small>Markdown and fenced code supported</small>{% endif %}
+        <textarea name="{{ side }}" placeholder="{{ placeholder }}" rows="{{ rows }}" {{ side == 'question' ? 'autofocus' }}>{{ card.(side)|default('') }}</textarea>
+    </label>
+    <div class="card-side-tools">
+        <details class="diagram-editor" {{ diagrams[side] ? 'open' }} data-controller="card-editor" data-card-editor-url-value="{{ path('card_diagram_preview') }}">
+            <summary>{{ side|capitalize }} diagram</summary>
+            <div class="diagram-modes" role="group" aria-label="{{ side|capitalize }} diagram view" hidden data-card-editor-target="modes">
+                <button type="button" aria-pressed="true" aria-controls="{{ side }}-diagram-edit" data-card-editor-target="editButton" data-action="card-editor#edit">Edit</button>
+                <button type="button" aria-pressed="false" aria-controls="{{ side }}-diagram-preview" data-card-editor-target="previewButton" data-action="card-editor#preview">Preview</button>
+            </div>
+            <div id="{{ side }}-diagram-edit" data-card-editor-target="editor">
+                <label for="{{ side }}-diagram-source">Diagram source</label>
+                <textarea id="{{ side }}-diagram-source" name="{{ side }}_diagram" rows="4" spellcheck="false" placeholder="Request --> Controller" aria-describedby="{{ side }}-diagram-hint" data-card-editor-target="source">{{ diagrams[side] }}</textarea>
+                <p id="{{ side }}-diagram-hint" class="muted">Use one connection per line, with spaces around each connector.</p>
+                <details>
+                    <summary>Supported connectors</summary>
+                    <dl class="diagram-legend">
+                        <dt><code>---</code> / <code>...</code></dt><dd>Solid / dotted line</dd>
+                        <dt><code>--&gt;</code> / <code>..&gt;</code></dt><dd>Filled arrowhead</dd>
+                        <dt><code>--&gt;&gt;</code> / <code>..&gt;&gt;</code></dt><dd>Open arrowhead</dd>
+                        <dt><code>--|&gt;</code> / <code>..|&gt;</code></dt><dd>Hollow triangle</dd>
+                    </dl>
+                </details>
+            </div>
+            <div id="{{ side }}-diagram-preview" hidden data-card-editor-target="result">
+                <p role="status" class="muted" data-card-editor-target="status"></p>
+                <div data-card-editor-target="drawing"></div>
+            </div>
+        </details>
+    </div>
+</div>

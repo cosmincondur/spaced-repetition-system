@@ -22,6 +22,8 @@ Use the same owner command to change the password. Add `--reset-2fa` to replace 
 
 Run `./bin/test` for the isolated Docker test suite. Stop local services with `docker compose down`. Removing volumes erases the database.
 
+Open **Question diagram** or **Answer diagram** in the card editor. Write one connection per line in **Edit**, such as `Request --> Controller`, and switch to **Preview** to see how it will look on the card. A standalone `diagram` block at the end of either side opens in the diagram editor. Inline blocks can still be edited in Markdown. Diagrams remain Markdown in JSON exports.
+
 ## Read the project
 
 - [Scope and acceptance](docs/PRODUCT.md) · [Roadmap](docs/ROADMAP.md)

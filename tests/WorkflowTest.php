@@ -73,6 +73,7 @@ final class WorkflowTest extends WebTestCase
         $this->client->request('GET', '/');
         self::assertResponseHeaderSame('Location', '/login');
         $this->client->followRedirect();
+        self::assertSelectorTextContains('footer', 'Made by CyberHalla');
         $this->client->submitForm('Sign in', ['_username' => $user->getUserIdentifier(), '_password' => $password]);
         self::assertResponseStatusCodeSame(303);
         self::assertResponseHeaderSame('Location', '/2fa');
@@ -109,11 +110,26 @@ final class WorkflowTest extends WebTestCase
         $this->client->request('GET', '/decks/edit');
         $this->client->submitForm('Save deck', ['name' => 'PHP']);
         self::assertResponseRedirects('/decks', 303);
+        $page = $this->client->request('GET', '/cards/edit');
+        $token = $page->filter('form input[name="_token"]')->attr('value');
+        $this->client->request('POST', '/cards/diagram-preview', ['_token' => $token, 'source' => 'Request ..|> Controller']);
+        self::assertResponseIsSuccessful();
+        $preview = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertStringContainsString('Dotted line, hollow arrowhead, to', $preview['html']);
+        self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM card'));
+
         $this->client->request('GET', '/cards/edit');
-        $this->client->submitForm('Save card', ['question' => 'Example?', 'answer' => 'Answer']);
+        $this->client->submitForm('Save card', ['question' => 'Example?', 'answer' => 'Answer', 'answer_diagram' => 'Incomplete']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('textarea[name="answer_diagram"]', 'Incomplete');
+        $this->client->submitForm('Save card', ['answer_diagram' => 'Request ..|> Controller']);
         self::assertResponseRedirects();
+        $id = $this->db->fetchOne('SELECT id FROM card');
+        $this->client->request('GET', '/cards/edit/'.$id);
+        self::assertSelectorTextContains('textarea[name="answer_diagram"]', 'Request ..|> Controller');
         $this->client->request('GET', '/');
         self::assertSelectorTextContains('.question', 'Example?');
+        self::assertSelectorExists('details:not([open]) .diagram-figure');
         $this->client->submit($this->client->getCrawler()->filter('button[value="3"]')->form());
         self::assertResponseRedirects('/', 303);
         self::assertSame(1, $this->db->fetchOne('SELECT count(*) FROM review'));

@@ -27,7 +27,9 @@ nav {position:fixed; z-index:5; bottom:0; left:0; right:0; background:var(--pane
 nav a {color:var(--muted); padding:14px 3px; border-radius:12px}
 nav a[aria-current] {color:var(--link); background:var(--soft)}
 .nav-card_edit span {display:none}
-main {max-width:1060px; margin:auto; padding:1.2rem 5% calc(7rem + env(safe-area-inset-bottom))}
+main {max-width:1060px; margin:auto; padding:1.2rem 5% 28px}
+.site-credit {padding:0 5% calc(7rem + env(safe-area-inset-bottom)); text-align:center; font-size:13px; color:var(--muted)}
+.guest .site-credit {padding-bottom:24px}
 .study {max-width:760px; margin:auto}
 h1,h2,h3 {font-family:var(--serif); line-height:1.1; letter-spacing:-.04em}
 h1 {font-size:clamp(2rem,4vw,2.95rem)}
@@ -114,6 +116,7 @@ summary {padding:10px 0}
     .nav-card_edit {order:1}
     .nav-card_edit span {display:inline}
     main {padding:42px 4%}
+    .site-credit {padding-bottom:24px}
     .entrance {grid-template-columns:45% 55%; min-height:570px}
     .entrance aside {height:100%}
     .entrance aside p {display:block; position:absolute; bottom:4%; left:11%; color:#fff9e6; font:40px/1 var(--serif); letter-spacing:-1.3px}
@@ -128,3 +131,20 @@ summary {padding:10px 0}
     .hint {display:block; font-size:13px; text-align:center; margin-top:22px}
     kbd {display:inline; opacity:.8; font:12px system-ui; border:1px solid #ffffff70; padding:3px 6px; border-radius:5px}
 }
+
+.card-side-tools {display:grid; gap:0 12px; margin-top:8px}
+.card-side-tools details[open] {padding-bottom:10px}
+.card-side-tools label {margin-top:8px}
+.diagram-editor [hidden] {display:none}
+.diagram-editor textarea {margin-block:6px; font-family:ui-monospace,monospace}
+.diagram-editor p {margin-block:8px; font-size:14px}
+.diagram-modes {display:flex; gap:8px; margin:8px 0 12px}
+.diagram-modes [aria-pressed=true] {background:var(--soft); border-color:var(--link)}
+.diagram-legend {display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:10px 0; font-size:14px}
+.diagram-figure {padding:12px; border:1px solid var(--edge); border-radius:12px; font:400 15px/1.35 system-ui,sans-serif}
+.diagram-figure figcaption {margin-bottom:10px; font-weight:600; color:var(--muted)}
+.diagram-figure .card-diagram {list-style:none; padding:0}
+.card-diagram li {display:grid; grid-template-columns:minmax(0,1fr) clamp(32px,15%,60px) minmax(0,1fr); align-items:center; gap:6px}
+.card-diagram li + li {margin-top:8px}
+.card-diagram svg {width:100%; height:auto; color:var(--link)}
+.diagram-node {background:var(--soft); border-radius:7px; padding:7px 4px; text-align:center; overflow-wrap:anywhere}
