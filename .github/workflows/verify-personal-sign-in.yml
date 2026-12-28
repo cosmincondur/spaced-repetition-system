@@ -1,0 +1,30 @@
+name: Verify personal sign-in
+
+on:
+  push:
+    branches: [codex/verify-personal-60-day-sign-in]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check out the exact release revision
+        run: git switch --detach HEAD^
+      - name: Run unit, PostgreSQL and HTTP tests
+        run: ./bin/test
+      - name: Verify the production session volume
+        run: |
+          ./bin/setup-env
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 120
+          docker compose exec -T app sh -c 'echo synthetic-session > var/sessions/prod/smoke-marker'
+          docker compose up --no-deps --force-recreate --wait --wait-timeout 120 app
+          docker compose exec -T app grep -Fx synthetic-session var/sessions/prod/smoke-marker
