@@ -11,6 +11,8 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 
 final class DiagramRenderer implements NodeRendererInterface
 {
+    public const INVALID_SOURCE = 'Enter up to 20 connections, using a supported connector and labels of up to 80 characters.';
+
     private const RELATION = '/^(.+?)\s+(---|\.\.\.|-->>|--\|>|-->|\.\.>>|\.\.\|>|\.\.>)\s+(.+)$/u';
 
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): ?string
@@ -19,7 +21,12 @@ final class DiagramRenderer implements NodeRendererInterface
         if ('diagram' !== ($node->getInfoWords()[0] ?? null)) {
             return null;
         }
-        $lines = preg_split('/\R/u', trim($node->getLiteral()), 21, PREG_SPLIT_NO_EMPTY);
+        return $this->renderSource($node->getLiteral());
+    }
+
+    public function renderSource(string $source): ?string
+    {
+        $lines = preg_split('/\R/u', trim($source), 21, PREG_SPLIT_NO_EMPTY);
         if (!$lines || count($lines) > 20) {
             return null;
         }
@@ -35,7 +42,8 @@ final class DiagramRenderer implements NodeRendererInterface
                 .'<span class="diagram-node">'.self::escape($to).'</span></li>';
         }
 
-        return '<ul class="card-diagram" aria-label="Diagram" role="list">'.implode('', $rows).'</ul>';
+        return '<figure class="diagram-figure"><figcaption>Diagram</figcaption>'
+            .'<ul class="card-diagram" aria-label="Diagram connections" role="list">'.implode('', $rows).'</ul></figure>';
     }
 
     private static function connector(string $connector): string

@@ -31,7 +31,7 @@ Use the same owner command to change the password. Add `--reset-2fa` to replace 
 
 Run `./bin/test` for the isolated Docker test suite. Stop local services with `docker compose down`. Removing volumes erases the database.
 
-Open **Diagram** under the question or answer to insert a Markdown example with solid and dotted connectors and different arrowheads. Use **Add image** on either side to upload an illustration or photo. Both are included in JSON exports.
+Open **Question diagram** or **Answer diagram** in the card editor. Write one connection per line in **Edit**, such as `Request --> Controller`, and switch to **Preview** to see how it will look on the card. A standalone `diagram` block at the end of either side opens in the diagram editor. Inline blocks can still be edited in Markdown. Use **Add image** on either side to upload an illustration or photo. Diagrams remain Markdown in JSON exports, which also include the images.
 
 ## Read the project
 
