@@ -9,6 +9,22 @@ use PHPUnit\Framework\TestCase;
 
 final class CardMediaTest extends TestCase
 {
+    public function testDiagramEditorOnlySeparatesTheTrailingStandaloneDiagram(): void
+    {
+        $markdown = new Markdown();
+        $text = "First\n\n```diagram\nA --> B\n```\n\nLast\n\n```php\necho 42;\n```";
+        $diagram = 'Request ..|> Controller';
+        $source = $text."\n\n```diagram\n".$diagram."\n```";
+
+        self::assertSame([$text, $diagram], $markdown->splitDiagram($source));
+        self::assertSame($source, $markdown->withDiagram($text, $diagram));
+        self::assertSame([$text, ''], $markdown->splitDiagram($text));
+        self::assertSame("```diagram\nA --> B\nC --- D\n```", $markdown->withDiagram('', "A --> B\r\nC --- D"));
+
+        $this->expectException(\DomainException::class);
+        $markdown->withDiagram("````php\necho 42;", $diagram);
+    }
+
     public function testDiagramRendersSolidDottedAndDistinctArrowheads(): void
     {
         $markdown = new Markdown();

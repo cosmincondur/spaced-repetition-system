@@ -728,6 +728,40 @@ final class WorkflowTest extends WebTestCase
         }
     }
 
+    public function testDiagramEditorPreviewsDraftAndSavesItWithTheCard(): void
+    {
+        [$user] = $this->owner();
+        $this->client->loginUser($user);
+        $this->decks->save(null, 'Diagrams', '', null);
+        $deck = $this->decks->options()[0]['id'];
+        $url = '/cards/edit?deck='.$deck;
+        $page = $this->client->request('GET', $url);
+        $token = $page->filter('form input[name="_token"]')->attr('value');
+        self::assertSelectorTextContains('footer', 'Made by CyberHalla');
+
+        $this->client->request('POST', '/cards/diagram-preview', ['_token' => $token, 'source' => '<script> ..|> Controller']);
+        self::assertResponseIsSuccessful();
+        $preview = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertStringContainsString('Dotted line, hollow arrowhead, to', $preview['html']);
+        self::assertStringContainsString('&lt;script&gt;', $preview['html']);
+        self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM card'));
+
+        $this->client->request('GET', $url);
+        $this->client->submitForm('Save card', ['question' => 'Trace the request.', 'answer' => 'Follow the controller.', 'answer_diagram' => 'Incomplete']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('textarea[name="answer_diagram"]', 'Incomplete');
+
+        $this->client->submitForm('Save card', ['answer_diagram' => 'Request --> Controller']);
+        self::assertResponseStatusCodeSame(303);
+        $id = $this->db->fetchOne('SELECT id FROM card');
+        self::assertSame("Follow the controller.\n\n```diagram\nRequest --> Controller\n```", $this->cards->find($id)['answer']);
+        $this->client->request('GET', '/cards/edit/'.$id);
+        self::assertSelectorTextContains('textarea[name="answer"]', 'Follow the controller.');
+        self::assertSelectorTextContains('textarea[name="answer_diagram"]', 'Request --> Controller');
+        $this->client->request('GET', '/?deck='.$deck);
+        self::assertSelectorExists('details:not([open]) .diagram-figure');
+    }
+
     public function testPrivateLoginWithTotpAndStudy(): void
     {
         [$user, $password, $otp] = $this->owner();

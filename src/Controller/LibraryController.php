@@ -8,11 +8,14 @@ use App\DeploymentMode;
 use App\Library\CardImage;
 use App\Library\Cards;
 use App\Library\Decks;
+use App\Library\DiagramRenderer;
+use App\Library\Markdown;
 use App\Security\CollectionVoter;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -97,7 +100,7 @@ final class LibraryController extends AbstractController
 
     #[Route('/cards/edit/{id}', name: 'card_edit', requirements: ['id' => Requirement::UUID], methods: ['GET', 'POST'])]
     #[IsCsrfTokenValid('card', methods: ['POST'])]
-    public function edit(Request $request, Cards $cards, Decks $decks, ?string $id = null): Response
+    public function edit(Request $request, Cards $cards, Decks $decks, Markdown $markdown, ?string $id = null): Response
     {
         $allowImageUploads = DeploymentMode::SelfHosted === DeploymentMode::fromEnvironment();
         try {
@@ -110,6 +113,7 @@ final class LibraryController extends AbstractController
         }
         $error = null;
         $imageFields = [];
+        $diagrams = [];
         if ($request->isMethod('POST')) {
             $data = $request->request;
             $fields = [];
@@ -118,12 +122,19 @@ final class LibraryController extends AbstractController
             }
             $tags = $data->getString('tags');
             foreach (['question', 'answer'] as $side) {
+                if ($data->has($side.'_diagram')) {
+                    $diagrams[$side] = trim($data->getString($side.'_diagram'));
+                }
                 $imageFields[$side] = [
                     'alt' => $data->getString($side.'_image_alt', $card[$side.'_image_alt'] ?? ''),
                     'remove' => $data->getBoolean($side.'_image_remove'),
                 ];
             }
             try {
+                $content = $fields;
+                foreach ($diagrams as $side => $diagram) {
+                    $content[$side] = $markdown->withDiagram($fields[$side], $diagram);
+                }
                 $this->denyAccessUnlessGranted(CollectionVoter::MOVE, $decks->find($fields['deck_id']));
                 $images = [];
                 foreach ($imageFields as $side => $imageField) {
@@ -141,7 +152,7 @@ final class LibraryController extends AbstractController
                         $images[$column] = CardImage::alt($imageField['alt']);
                     }
                 }
-                $cards->save($id, $fields, $tags, $data->getInt('revision', -1), $images);
+                $cards->save($id, $content, $tags, $data->getInt('revision', -1), $images);
                 $request->getSession()->set('last_deck', $fields['deck_id']);
                 $this->addFlash('info', 'Card saved.');
 
@@ -152,7 +163,29 @@ final class LibraryController extends AbstractController
             }
         }
 
-        return $this->render('card_form.html.twig', compact('id', 'card', 'error', 'imageFields', 'allowImageUploads') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
+        foreach (['question', 'answer'] as $side) {
+            if (!isset($diagrams[$side])) {
+                [$card[$side], $diagrams[$side]] = $markdown->splitDiagram($card[$side] ?? '');
+            }
+        }
+
+        return $this->render('card_form.html.twig', compact('id', 'card', 'error', 'diagrams', 'imageFields', 'allowImageUploads') + ['decks' => $decks->options()], new Response(status: $error ? 422 : 200));
+    }
+
+    #[Route('/cards/diagram-preview', name: 'card_diagram_preview', methods: ['POST'])]
+    #[IsCsrfTokenValid('card')]
+    public function diagramPreview(Request $request, DiagramRenderer $renderer): JsonResponse
+    {
+        $source = trim($request->request->getString('source'));
+        if ('' === $source) {
+            return $this->json(['html' => '', 'message' => 'Enter a connection in Edit to preview the diagram.']);
+        }
+
+        $html = strlen($source) <= 16384 ? $renderer->renderSource($source) : null;
+
+        return null === $html
+            ? $this->json(['html' => '', 'message' => DiagramRenderer::INVALID_SOURCE], 422)
+            : $this->json(['html' => $html, 'message' => 'Diagram preview ready.']);
     }
 
     #[Route('/cards/{id}/image/{side}', name: 'card_image', requirements: ['id' => Requirement::UUID, 'side' => 'question|answer'], methods: ['GET'])]
