@@ -8,6 +8,7 @@ use Scheb\TwoFactorBundle\Security\TwoFactor\Event\TwoFactorAuthenticationEvent;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Event\TwoFactorAuthenticationEvents;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
@@ -44,8 +45,12 @@ final readonly class AuthenticatedSession
 
         $headers = $event->getResponse()->headers;
         foreach ($headers->getCookies() as $cookie) {
-            if ($cookie->getName() === $request->getSession()->getName() && $cookie->isSecure() && !$cookie->isCleared()) {
-                $headers->setCookie($cookie->withExpires($request->attributes->getInt(self::EXPIRES)));
+            if ($cookie->getName() === $request->getSession()->getName() && !$cookie->isCleared()) {
+                $headers->setCookie($cookie
+                    ->withExpires($request->attributes->getInt(self::EXPIRES))
+                    ->withSecure(true)
+                    ->withHttpOnly(true)
+                    ->withSameSite(Cookie::SAMESITE_LAX));
             }
         }
     }
