@@ -7,6 +7,9 @@
 <form method="post" action="{{ path('two_factor_check') }}" data-turbo="false" class="stack">
     <input type="hidden" name="{{ csrfParameterName }}" value="{{ csrf_token(csrfTokenId) }}">
     <label>Verification code<input name="{{ authCodeParameterName }}" autocomplete="one-time-code" autofocus required></label>
+    {% if app.request.secure %}
+        <label class="remember-browser"><input type="checkbox" name="remember_browser" value="1"> Keep me signed in for 60 days</label>
+    {% endif %}
     <button class="primary">Verify</button>
 </form>
 {% include 'security/logout.html.twig' %}

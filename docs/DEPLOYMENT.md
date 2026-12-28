@@ -17,6 +17,12 @@ In a fresh private window, open the HTTPS site and sign in once. In the browser'
 
 If the page stalls or the console reports a blocked form redirect, check the deployed revision and the proxy settings in step 4. A proxy that Symfony does not recognize can make the app see HTTP behind public HTTPS. Verify that the session cookie has the Secure flag and that the proxy supplies the real client IP for throttling. Keep the same-origin form policy enabled. If a submission was interrupted, reopen `/` in the same window before entering another code. Each recovery code works only once.
 
+## Persistent sign-in
+
+Keep the Compose `sessions` volume mounted at `/app/var/sessions/prod` across deployments. The first deployment with this volume requires a fresh sign-in. Verify that only a completed HTTPS sign-in with **Keep me signed in for 60 days** selected writes a persistent session cookie. Reopening the browser or recreating the app with the same volume should preserve the original deadline.
+
+Keep this volume private and exclude it from backups. Restore with an empty sessions volume and sign in again.
+
 ## Backup policy
 
 Target a maximum 24 hours of data loss and a two-hour restore. Validate these objectives on the actual VPS. Schedule a daily custom PostgreSQL dump. Encrypt before off-host transfer and keep the decryption key separately. Keep 14 daily, 8 weekly and 12 monthly copies on infrastructure under your control. Monitor job failures and backup age. A Docker volume on the same host is not a backup.

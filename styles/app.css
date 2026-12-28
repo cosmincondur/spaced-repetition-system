@@ -108,6 +108,8 @@ summary {padding:10px 0}
 .credentials h1 {margin:14px 0 8px; font-size:clamp(2.1rem,3.8vw,2.85rem)}
 .credentials .muted {margin-bottom:28px}
 .credentials .primary {margin-top:6px; min-height:51px}
+.remember-browser {display:flex; align-items:center; gap:8px; min-height:44px}
+.remember-browser input {width:18px; height:18px; margin:0}
 .fine {justify-content:center; gap:7px; font-size:12px; margin-top:22px}
 @media(min-width:800px) {
     header {padding:24px 4%}

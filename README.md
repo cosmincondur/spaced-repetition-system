@@ -20,6 +20,8 @@ Enter the owner's email and a unique password. Copy the setup key into an authen
 
 Use the same owner command to change the password. Add `--reset-2fa` to replace the authenticator and recovery codes as well. Shell access to the application is privileged. Keep deployment logs and terminal recordings private.
 
+On a trusted browser over HTTPS, select **Keep me signed in for 60 days** when entering the verification code. The deadline is set at verification. A regular sign-in uses a browser session cookie and expires after seven days at most. Signing out ends the current session. Changing the password revokes sessions on other devices when they next connect.
+
 Run `./bin/test` for the isolated Docker test suite. Stop local services with `docker compose down`. Removing volumes erases the database.
 
 Open **Question diagram** or **Answer diagram** in the card editor. Write one connection per line in **Edit**, such as `Request --> Controller`, and switch to **Preview** to see how it will look on the card. A standalone `diagram` block at the end of either side opens in the diagram editor. Inline blocks can still be edited in Markdown. Diagrams remain Markdown in JSON exports.

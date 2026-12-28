@@ -12,7 +12,7 @@ One Symfony 8.2 monolith serves HTML through FrankenPHP in classic mode. Postgre
 
 ## State and failure boundaries
 
-The database allows one owner. TotpVault decrypts the authenticator seed when Doctrine loads the owner. The session excludes the decrypted seed, recovery codes and password hash. Maintain one app replica because sessions, throttles and replay caches are local. Redeploying can sign users out.
+The database allows one owner. TotpVault decrypts the authenticator seed when Doctrine loads the owner. The session excludes the decrypted seed, recovery codes and password hash. Maintain one app replica because throttles and replay caches are local. A private volume persists sessions across container replacements. Long-lived browser cookies require HTTPS, completed 2FA and explicit consent. The server enforces the deadline stored at verification.
 
 A rating locks the single owner's quota using a transaction-level PostgreSQL advisory lock, then locks the card and schedule. It rejects duplicates, obsolete revisions, future cards and ineligible cards. Review insertion and schedule replacement commit together. A lost HTTP response can be retried without advancing twice. The revision also advances on edits and suspension. A stale card cannot grade the newly edited text.
 
