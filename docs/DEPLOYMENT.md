@@ -17,6 +17,77 @@ Use the internal hostname, port and database from Coolify's internal connection 
 
 **Upgrading an existing deployment:** The root Compose file no longer starts `db` or mounts `pgdata`. If you already use an external database, move the previous `RECALL_DATABASE_URL` value to `DATABASE_URL` before deploying. For a bundled database, pause writes, back up using the previous release and verify a restore to the separate resource before switching. Keep the previous revision and volume intact for rollback. Changing the URL does not transfer data. Never import a personal database into a hosted installation.
 
+## Environment variables
+
+### Coolify Developer view
+
+Open the **application** and select **Environment Variables → Developer view → Production**. In [Coolify v4.7.13](https://github.com/coollabsio/coolify/blob/v4.7.13/resources/views/livewire/project/shared/environment-variable/all.blade.php#L70-L76), the directive `# coolify: buildtime=false runtime=true` applies only to the assignment immediately below it. Repeat it for each variable. A blank line between the two lines is invalid. An inline comment does not set flags.
+
+**Preserve existing assignments.** Saving the editor can delete keys omitted from the text. Edit existing keys in place, keep their values private and avoid duplicate keys. If a directive already exists, edit that line. Locked or multiline values may require **Normal view**.
+
+After saving, verify **Buildtime** is off and **Runtime** is on in **Normal view**. Coolify may omit `runtime=true` when displaying the default. If your version lacks directive support, set both flags manually. Keep secrets out of build arguments, Git and screenshots.
+
+### Hosted Dockerfile example
+
+Use this template for a new application with a [separate PostgreSQL database](#postgresql-in-coolify). Replace every angle-bracket placeholder privately. Generate independent secrets with `openssl rand -hex 32` on first install. Preserve them on redeploy. Before starting the web app, [run migrations and grant access](#hosted-staging) to the restricted database login.
+
+```dotenv
+# coolify: buildtime=false runtime=true
+APP_SECRET=<app-secret>
+# coolify: buildtime=false runtime=true
+TOTP_KEY=<totp-key>
+# coolify: buildtime=false runtime=true
+APP_ENV=prod
+# coolify: buildtime=false runtime=true
+RECALL_DEPLOYMENT_MODE=hosted
+# coolify: buildtime=false runtime=true
+RECALL_PUBLIC_ORIGIN=https://<public-hostname>
+# coolify: buildtime=false runtime=true
+REQUIRE_HTTPS_PROXY=1
+# coolify: buildtime=false runtime=true
+RECALL_REGISTRATION_MODE=closed
+# coolify: buildtime=false runtime=true
+STUDY_TIMEZONE=Europe/Bucharest
+# coolify: buildtime=false runtime=true
+NEW_CARD_LIMIT=10
+# coolify: buildtime=false runtime=true
+TRUSTED_PROXIES=<proxy-ip>
+# coolify: buildtime=false runtime=true
+DATABASE_URL=postgresql://recall_runtime:<encoded-password>@<internal-host>:5432/recall
+```
+
+| Variable | Purpose and constraints |
+| --- | --- |
+| `APP_SECRET` | Private Symfony secret. Store a protected recovery copy. |
+| `TOTP_KEY` | Encrypts authenticator seeds. Must be 64 hexadecimal characters. Retain the original key for restores. |
+| `APP_ENV` | The production Docker image already sets `prod`. The explicit entry is optional. |
+| `RECALL_DEPLOYMENT_MODE` | Use `hosted` for multiple accounts. Omitting it selects `self-hosted` for a single owner. An empty value is invalid. |
+| `RECALL_PUBLIC_ORIGIN` | Exact public HTTPS origin with a lowercase host. Omit the trailing slash, path, default port and internal port 8080. |
+| `REQUIRE_HTTPS_PROXY` | Set to `1` behind Coolify. Hosted mode enforces this. Root Compose sets it automatically. |
+| `RECALL_REGISTRATION_MODE` | Defaults to `closed`. Test with `invite` before opening `public` registration. Both require working email. |
+| `STUDY_TIMEZONE` | Default IANA time zone for study days, initially `Europe/Bucharest`. |
+| `NEW_CARD_LIMIT` | Default daily number of new cards, initially `10`. Zero suppresses new cards. |
+| `TRUSTED_PROXIES` | [Verify the proxy address](#identify-the-coolify-proxy) on the shared Docker network. Avoid broad private ranges. |
+| `DATABASE_URL` | Use the internal PostgreSQL endpoint and percent-encoded credentials. Hosted web requests require the restricted role. Keep administrator credentials out of the web app. |
+
+### Optional hosted features
+
+Omit these settings for the first closed deployment. When enabling features, apply the same runtime directive above each new assignment. See [hosted staging](#hosted-staging) for scheduled tasks and permissions.
+
+| Variable | When to set it |
+| --- | --- |
+| `RECALL_MAILER_DSN` | Supply an `smtp://` or `smtps://` DSN with encoded credentials and verified TLS before enabling registration, recovery or account retirement. |
+| `RECALL_MAIL_FROM` | Use a verified sender email address. Schedule `php bin/console app:hosted-mail:deliver` every minute. |
+| `RECALL_RECOVERY_ENABLED` | Defaults to `0`. Set to `1` to enable password reset. Test delivery and session revocation. |
+| `RECALL_BILLING_ENABLED` | Defaults to `0`. Set to `1` only with the four Stripe settings below. |
+| `RECALL_BILLING_LIVE` | Defaults to `0` for Stripe test mode. Use `1` only with matching live credentials and prices. |
+| `RECALL_STRIPE_SECRET_KEY` | Server-side Stripe API key for the selected mode. |
+| `RECALL_STRIPE_WEBHOOK_SECRET` | Signing secret for the corresponding `/billing/webhook` endpoint. |
+| `RECALL_STRIPE_PRICE_PLUS` | Recurring Stripe price ID for Plus. |
+| `RECALL_STRIPE_PRICE_PRO` | Recurring Stripe price ID for Pro, distinct from Plus. |
+| `RECALL_RETENTION_ENABLED` | Defaults to `0`. Setting `1` enables the account closure form and permits the processing job to apply changes. Start with reports. |
+| `RECALL_RETENTION_STARTED_AT` | Required when retirement is enabled. Keep the UTC policy date (`YYYY-MM-DD`) fixed. Accounts without a recorded sign-in get at least six months from this date. |
+
 ## First deployment (single owner)
 
 1. Use a private VPS with a firewall and synchronized clock. Decide whether to restrict ingress to a VPN. Expose only the TLS reverse proxy to browsers. Restrict SSH and Coolify administrator access.
@@ -134,16 +205,7 @@ Verify that the runtime login cannot connect to the personal database. PostgreSQ
 
 The default configuration closes registration, password recovery, billing and account retirement. Keep these features closed during the isolated startup and backup rehearsal.
 
-| Runtime setting | Purpose |
-| --- | --- |
-| `RECALL_REGISTRATION_MODE` | `closed` by default. Use `invite` for beta or `public` after approval. |
-| `RECALL_RECOVERY_ENABLED` | Set to `1` after testing delivery and session revocation. |
-| `RECALL_MAILER_DSN`, `RECALL_MAIL_FROM` | Private SMTP credentials and a verified sender for operational email. |
-| `RECALL_BILLING_ENABLED`, `RECALL_BILLING_LIVE` | Both default to `0`. Use Stripe test mode before enabling live charges. |
-| `RECALL_STRIPE_SECRET_KEY`, `RECALL_STRIPE_WEBHOOK_SECRET` | Credentials for the matching Stripe environment. |
-| `RECALL_STRIPE_PRICE_PLUS`, `RECALL_STRIPE_PRICE_PRO` | Distinct recurring price IDs for the agreed prices in that environment. |
-| `RECALL_RETENTION_ENABLED` | Enables the hosted account closure form and permits the processing job to apply changes. Start with reports. |
-| `RECALL_RETENTION_STARTED_AT` | The date when the policy starts, in UTC `YYYY-MM-DD` format. Keep it fixed after activation. Accounts without a recorded sign-in get at least six months from this date. |
+See [optional hosted features](#optional-hosted-features) for the email, billing and retirement settings.
 
 Use `php bin/console app:hosted:invite EMAIL` for invitations. Run `php bin/console app:hosted-mail:deliver` every minute through a supervised job. Set the reverse proxy to suppress request targets containing invitation, verification or reset tokens in access logs.
 

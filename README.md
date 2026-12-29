@@ -10,7 +10,7 @@ Both deployment modes use this repository and the same study engine. **Only self
 
 ## Deploy with Coolify
 
-Create a private PostgreSQL 18 resource in Coolify, then deploy the app using the Dockerfile or the root `compose.yaml`. Both expect the internal PostgreSQL connection string in `DATABASE_URL`. The production stack only runs the app. Follow the [deployment and upgrade instructions](docs/DEPLOYMENT.md#postgresql-in-coolify) before switching an existing database or enabling hosted mode.
+Create a private PostgreSQL 18 resource in Coolify, then deploy the app using the Dockerfile or the root `compose.yaml`. Both expect the internal PostgreSQL connection string in `DATABASE_URL`. The production stack only runs the app. See [environment variables and the Coolify Developer view template](docs/DEPLOYMENT.md#environment-variables). Follow the [deployment and upgrade instructions](docs/DEPLOYMENT.md#postgresql-in-coolify) before switching an existing database or enabling hosted mode.
 
 ## Run locally
 
