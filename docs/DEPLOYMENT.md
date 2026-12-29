@@ -96,6 +96,8 @@ The collection ownership migration assigns existing decks, cards, images, schedu
 
 Create a separate empty database before enabling hosted mode. Apply the migrations in a maintenance job with the database owner's credentials and the default deployment mode. Set `RECALL_DATABASE_URL` to the restricted runtime credentials in the hosted Compose resource. In hosted mode the startup command verifies the schema and runtime role before serving requests. Hosted requests require an HTTPS reverse proxy and an exact `RECALL_PUBLIC_ORIGIN`, for example `https://recall.example.invalid`. Use separate hostnames, secrets, session volumes and backup sets. Do not copy the personal PostgreSQL volume or run `app:owner` on the hosted database.
 
+If you deploy the Dockerfile directly with a separate PostgreSQL resource, set `DATABASE_URL` and `REQUIRE_HTTPS_PROXY=1` on the app resource. In Coolify, make deployment settings and secrets available at runtime only. Asset compilation runs without the hosted database checks. The application runs those checks at startup using the restricted runtime credentials.
+
 Grant the hosted runtime role schema usage and the table permissions below after migrations. The example uses the database's `public` schema and an already provisioned `recall_runtime` login dedicated to this database.
 
 ```sql
