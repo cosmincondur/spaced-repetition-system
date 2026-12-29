@@ -26,7 +26,7 @@ FROM base AS production
 COPY config/php.ini /usr/local/etc/php/conf.d/zz-recall.ini
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && composer dump-autoload --classmap-authoritative --no-dev \
-    && php bin/console asset-map:compile \
+    && RECALL_DEPLOYMENT_MODE=self-hosted php bin/console asset-map:compile \
     && mkdir -p var/sessions/prod /data /config && chmod -R a+rX /app \
     && chmod 700 var/sessions/prod && chown -R www-data:www-data var /data /config
 USER www-data
