@@ -29,7 +29,7 @@ After saving, verify **Buildtime** is off and **Runtime** is on in **Normal view
 
 ### Hosted Dockerfile example
 
-Use this template for a new application with a [separate PostgreSQL database](#postgresql-in-coolify). Replace every angle-bracket placeholder privately. Generate independent secrets with `openssl rand -hex 32` on first install. Preserve them on redeploy. Before starting the web app, [run migrations and grant access](#hosted-staging) to the restricted database login.
+Use this template for a new application with a [separate PostgreSQL database](#postgresql-in-coolify). Replace every angle-bracket placeholder privately. Generate independent secrets with `openssl rand -hex 32` on first install. Preserve them on redeploy. Follow [Coolify Post-deployment](#coolify-post-deployment) to create the two logins and configure the migration command.
 
 ```dotenv
 # coolify: buildtime=false runtime=true
@@ -54,6 +54,8 @@ NEW_CARD_LIMIT=10
 TRUSTED_PROXIES=<proxy-ip>
 # coolify: buildtime=false runtime=true
 DATABASE_URL=postgresql://recall_runtime:<encoded-password>@<internal-host>:5432/recall
+# coolify: buildtime=false runtime=true
+RECALL_MIGRATION_PASSWORD=<migration-password>
 ```
 
 | Variable | Purpose and constraints |
@@ -69,6 +71,7 @@ DATABASE_URL=postgresql://recall_runtime:<encoded-password>@<internal-host>:5432
 | `NEW_CARD_LIMIT` | Default daily number of new cards, initially `10`. Zero suppresses new cards. |
 | `TRUSTED_PROXIES` | [Verify the proxy address](#identify-the-coolify-proxy) on the shared Docker network. Avoid broad private ranges. |
 | `DATABASE_URL` | Use the internal PostgreSQL endpoint and percent-encoded credentials. Hosted web requests require the restricted role. Keep administrator credentials out of the web app. |
+| `RECALL_MIGRATION_PASSWORD` | Raw password of the separate `recall_migrator` login for the hosted Post-deployment hook. Omit for self-hosting or an external migration job. |
 
 ### Optional hosted features
 
@@ -174,7 +177,7 @@ docker compose exec -T app php -d memory_limit=1G bin/console app:archive import
 
 ## Updates
 
-Review dependency and image security updates, run tests and build a tagged image. Take a verified backup. Pause writes for the upgrade. Self-hosted startup applies pending migrations. For hosted deployments, run the migration job and verify grants before starting the new revision. Verify sign-in, a rating and an export before resuming normal use. Roll back to the previous image only if its schema is compatible. Otherwise restore the pre-update dump into a fresh volume. PostgreSQL major upgrades need an explicit migration. Never change the major and reuse the volume blindly.
+Review dependency and image security updates, run tests and build a tagged image. Take a verified backup. Pause writes for the upgrade. Self-hosted startup applies pending migrations. For hosted deployments, verify the Post-deployment command and login page after each release. Keep changes compatible with the previous schema while the hook runs, or pause traffic for breaking changes. Verify sign-in, a rating and an export before resuming normal use. Roll back to the previous image only if its schema is compatible. Otherwise restore the pre-update dump into a fresh volume. PostgreSQL major upgrades need an explicit migration. Never change the major and reuse the volume blindly.
 
 The collection ownership migration assigns existing decks, cards, images, schedules and review history to the existing owner without rotating credentials. The upgrade copies the server's study time zone and daily new-card limit to the owner. Change these preferences in Settings after the upgrade. The environment still supplies defaults for accounts without saved preferences. If you imported data before creating an owner, provision the owner with `app:owner` on the previous release before retrying the upgrade. Back up the database before migrating. Use the pre-upgrade backup with the previous image if you need to roll back.
 
@@ -182,12 +185,34 @@ The collection ownership migration assigns existing decks, cards, images, schedu
 
 Use a new empty PostgreSQL resource and the application settings from [PostgreSQL in Coolify](#postgresql-in-coolify). Keep hostnames, secrets, session volumes and backups separate from personal installations. Never run `app:owner` on the hosted database.
 
-1. Run a private one-off maintenance job from the production image on the database network. Supply the database owner's internal `DATABASE_URL` only to that job. Run `RECALL_DEPLOYMENT_MODE=self-hosted php bin/console doctrine:migrations:migrate --no-interaction` without starting the web server.
-2. Provision the restricted login and apply the grants below using the database owner. Keep the web app free of owner credentials.
-3. Set `RECALL_DEPLOYMENT_MODE=hosted`, `DATABASE_URL=postgresql://recall_runtime:PASSWORD@INTERNAL_HOST:5432/recall` (replace all placeholders), `APP_SECRET`, `TOTP_KEY`, `TRUSTED_PROXIES` and an exact HTTPS `RECALL_PUBLIC_ORIGIN` such as `https://recall.example.invalid`. For Dockerfile deployments set `REQUIRE_HTTPS_PROXY=1`. Use runtime-only settings.
-4. Deploy with registration closed. Startup verifies the schema and restricted role before serving requests. Check `/health` and the proxied login page.
+### Coolify Post-deployment
 
-Grant the hosted runtime role schema usage and the table permissions below after migrations. The example uses the database's `public` schema and an already provisioned `recall_runtime` login dedicated to this database.
+On a fresh PostgreSQL 18 instance, open a private `psql -X -U postgres -d recall` session. Use the actual database name if you chose a different one. Skip the creation and password prompts for any roles you have already provisioned. Use a distinct password for each login and keep both roles independent.
+
+```sql
+CREATE ROLE recall_runtime LOGIN;
+\password recall_runtime
+CREATE ROLE recall_migrator LOGIN;
+\password recall_migrator
+GRANT CONNECT ON DATABASE recall TO recall_runtime, recall_migrator;
+GRANT USAGE ON SCHEMA public TO recall_runtime;
+GRANT USAGE, CREATE ON SCHEMA public TO recall_migrator;
+```
+
+1. Set the [hosted application variables](#hosted-dockerfile-example). Keep `DATABASE_URL` on `recall_runtime`. Set `RECALL_MIGRATION_PASSWORD` to the raw password for `recall_migrator` at runtime only. The CLI uses the same database, hostname, port and connection options.
+2. Keep the default start command. Configure the internal health check as HTTP GET `http://127.0.0.1:8080/health`, expecting 200 and `OK`. The check validates the database connection, restricted role and hosted configuration. It can pass before tables exist so Coolify can run the hook. An empty installation returns 503 on `/login` until the required schema, row security and permissions exist.
+3. Save this **Post-deployment** command and deploy with registration closed.
+
+```sh
+php bin/console doctrine:migrations:migrate --no-interaction
+```
+
+4. Look for `Hosted runtime grants applied.` and check that the public HTTPS `/login` returns the login form. A healthy container alone does not confirm the command succeeded. Check the command output if the form stays unavailable. Correct any errors and rerun the same command. Successful runs [apply table grants](../src/Hosted/HostedMigration.php) even if no migrations are pending.
+
+The migration login owns the objects it creates. Keep it separate from the runtime role and never grant either login superuser or row-security bypass privileges. The startup script unsets the migration password before launching FrankenPHP. Docker still supplies the password to processes started by `docker exec`, including the hook. Limit access to the Coolify terminal and Docker daemon.
+
+**Existing databases:** If another login owns the tables, keep using that owner's separate maintenance job until you have verified object ownership. For that workflow omit the hook and `RECALL_MIGRATION_PASSWORD`. Run `RECALL_DEPLOYMENT_MODE=self-hosted php bin/console doctrine:migrations:migrate --no-interaction` with owner credentials only in the job, then apply the grants below. Keep the hosted web app on its restricted login.
+
 
 ```sql
 GRANT USAGE ON SCHEMA public TO recall_runtime;
@@ -200,6 +225,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON hosted_account_token, hosted_account_mai
 GRANT SELECT, INSERT, UPDATE, DELETE ON billing_account, billing_event TO recall_runtime;
 GRANT INSERT ON hosted_retirement TO recall_runtime;
 ```
+
+### Hosted account operations
 
 Verify that the runtime login cannot connect to the personal database. PostgreSQL databases often grant `CONNECT` to `PUBLIC` by default. Review database-specific connect grants in the deployment. Reapply the runtime grants when later releases introduce new tables.
 
