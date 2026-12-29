@@ -1,5 +1,24 @@
 services:
+  db:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: recall
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random hex password}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recall -d recall"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
   app:
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       REQUIRE_HTTPS_PROXY: "0"
     ports: ['127.0.0.1:3000:8080']
+volumes:
+  pgdata:

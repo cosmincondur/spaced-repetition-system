@@ -6,13 +6,24 @@ Publish configuration examples with placeholders. Keep live environment files, d
 
 Set `RECALL_DEPLOYMENT_MODE` in the deployment's runtime environment. Omit it or set it to `self-hosted` for the single-owner workflow. The application rejects empty and unknown values. Use `hosted` with a separate database and a restricted runtime role. Public accounts and billing remain closed at this stage.
 
-## First deployment
+## PostgreSQL in Coolify
+
+Create a standalone PostgreSQL 18 resource with a persistent volume and a dedicated database such as `recall`. Start it and verify its health. Keep public access off and leave host port mappings empty. Connect the app and database to the same private Docker network. For a Compose resource, enable **Connect to Predefined Network** if needed to reach the database.
+
+Use the internal hostname, port and database from Coolify's internal connection URL. Set the private runtime variable `DATABASE_URL` using the appropriate login for the deployment mode. Percent-encode special characters in credentials. Keep the bootstrap administrator password on the database resource. The app does not need `POSTGRES_PASSWORD`.
+
+- **Dockerfile** — select the root Dockerfile and its final production stage. Set `REQUIRE_HTTPS_PROXY=1`, configure the HTTP health check at `/health` on port 8080 and mount a persistent volume at `/app/var/sessions/prod` writable by `www-data`.
+- **Docker Compose** — select only `/compose.yaml`. It defines the app, HTTPS proxy requirement, health check and session volume. The local override adds a development database and disables HTTPS enforcement. Keep it out of production.
+
+**Upgrading an existing deployment:** The root Compose file no longer starts `db` or mounts `pgdata`. If you already use an external database, move the previous `RECALL_DATABASE_URL` value to `DATABASE_URL` before deploying. For a bundled database, pause writes, back up using the previous release and verify a restore to the separate resource before switching. Keep the previous revision and volume intact for rollback. Changing the URL does not transfer data. Never import a personal database into a hosted installation.
+
+## First deployment (single owner)
 
 1. Use a private VPS with a firewall and synchronized clock. Decide whether to restrict ingress to a VPN. Expose only the TLS reverse proxy to browsers. Restrict SSH and Coolify administrator access.
-2. Connect the Git source using a read-only deploy key or a scoped Git integration. For Gitea, use its clone URL and a deploy key. Select the main branch or a reviewed release revision. Verify the branch in Coolify after a GitHub default branch change. Create a Docker Compose resource with compose.yaml in the repository root. Do not apply the local ports override.
-3. Generate three distinct values with `openssl rand -hex 32`. Put APP_SECRET, TOTP_KEY and POSTGRES_PASSWORD in Coolify's private runtime configuration. Record the values in a separate protected recovery store. Never paste secrets into the Dockerfile, image build arguments or Git. POSTGRES_PASSWORD is interpolated into a URL, so keep it hexadecimal.
-4. Compose requires a nonempty TRUSTED_PROXIES before startup. Use the actual proxy IP or its narrow, controlled CIDR. The loopback value generated for local development is inappropriate for a separate Coolify proxy. The edge must strip spoofed forwarding headers and set X-Forwarded-Proto and X-Forwarded-For. Keep the original Host. Set STUDY_TIMEZONE (default Europe/Bucharest) and NEW_CARD_LIMIT (default 10) if needed. Zero suppresses new cards.
-5. Assign an HTTPS hostname to app port 8080. Keep db internal. Retain the pgdata volume at /var/lib/postgresql across upgrades. Confirm backups before any volume or major version change. The supplied isolated database uses the PostgreSQL image's bootstrap role. On shared infrastructure provision a dedicated non-superuser database owner and replace DATABASE_URL accordingly.
+2. Connect the Git source with a read-only deploy key or scoped integration. Select the reviewed branch or release and configure the app as described above. For self-hosting, use a dedicated non-superuser database owner with schema migration rights in `DATABASE_URL`.
+3. Generate two independent values with `openssl rand -hex 32` for `APP_SECRET` and `TOTP_KEY`. Save them in private runtime configuration and a protected recovery store. Keep all secrets out of build arguments, images and Git.
+4. Set `TRUSTED_PROXIES` before startup. Use the actual proxy IP or its narrow, controlled CIDR. The loopback value generated for local development is inappropriate for a separate Coolify proxy. The edge must strip spoofed forwarding headers and set X-Forwarded-Proto and X-Forwarded-For. Keep the original Host. Set STUDY_TIMEZONE (default Europe/Bucharest) and NEW_CARD_LIMIT (default 10) if needed. Zero suppresses new cards.
+5. Assign an HTTPS hostname to the app on internal port 8080. Confirm private database connectivity and persistent session storage.
 6. Build and deploy. The production image runs pending Doctrine migrations before starting FrankenPHP. Review the startup log if the app fails to become healthy. After deployment, run `php bin/console doctrine:migrations:up-to-date --no-interaction` in the app container to confirm schema status.
 7. Run `php bin/console app:owner` once in a **private interactive shell**, never a logged deploy hook. Store enrollment material privately and test a sign-in. Password changes also use app:owner. `php bin/console app:owner --reset-2fa` rotates the password, seed and recovery codes.
 8. Verify HTTPS redirects, Secure and HttpOnly session cookies, anonymous redirects to login, second-factor enforcement, logout and the full synthetic acceptance scenario. Confirm a second device sees the next card. Complete a backup and restoration drill before storing personal data.
@@ -47,7 +58,7 @@ A first anonymous GET /login without a cookie should leave the browser without a
 
 ## Persistent sign-in
 
-Keep the Compose sessions volume mounted at /app/var/sessions/prod across deployments. It must be writable by www-data. The first release using this volume requires a fresh sign-in. After verification, check that the new session cookie expires in 30 days. Reopening the browser or recreating the app with the same volume should preserve the original deadline. Sign out to revoke that browser. Rotate the owner password with `php bin/console app:owner` to revoke existing logins on their next requests.
+Keep the sessions volume mounted at /app/var/sessions/prod across deployments. It must be writable by www-data. The first release using this volume requires a fresh sign-in. After verification, check that the new session cookie expires in 30 days. Reopening the browser or recreating the app with the same volume should preserve the original deadline. Sign out to revoke that browser. Rotate the owner password with `php bin/console app:owner` to revoke existing logins on their next requests.
 
 Protect the volume like a credential. Exclude it from backups and use an empty sessions volume for disaster recovery. Losing it requires fresh authentication and leaves the collection intact.
 
@@ -55,11 +66,15 @@ Protect the volume like a credential. Exclude it from backups and use an empty s
 
 Target a maximum 24 hours of data loss and a two-hour restore. Validate these objectives on the actual VPS. Schedule a daily custom PostgreSQL dump. Encrypt before off-host transfer and keep the decryption key separately. Keep 14 daily, 8 weekly and 12 monthly copies on infrastructure under your control. Monitor job failures and backup age. A Docker volume on the same host is not a backup.
 
-For Compose on a host with Bash and GnuPG, import and verify the backup recipient's public key. Set BACKUP_RECIPIENT to the trusted fingerprint and BACKUP_DIRECTORY to a private absolute path outside the checkout. Run `./bin/backup` from the directory with the correct Compose project name and environment. It uses pg_dump in db and publishes a complete encrypted file only after the pipeline succeeds. Schedule transfer, retention and monitoring separately. Coolify deployments with generated project names must use the matching service context or an equivalent managed PostgreSQL backup job.
+For standalone PostgreSQL, configure scheduled backups on the database resource in Coolify. Include the application database, set retention, arrange encrypted off-host storage and verify a manual backup and restore. Keep a separate record of database roles and grants for recovery.
+
+For local development only, set `COMPOSE_FILE=compose.yaml:compose.local.yaml` and use Bash and GnuPG. Import and verify the backup recipient's public key. Set BACKUP_RECIPIENT to the trusted fingerprint and BACKUP_DIRECTORY to a private absolute path outside the checkout. Run `./bin/backup` to encrypt a dump from the local `db` service.
 
 ## Restore drill
 
-On an isolated replacement stack start db with a fresh volume, the original credentials and the same PostgreSQL major. Leave app stopped. Never restore over a live database. For the shipped Compose names, run this from a private Bash shell with access to the decryption key.
+Restore a Coolify backup to a fresh isolated PostgreSQL resource of the same major version, with the application stopped. Use the restore tool matching the backup format. Recreate the owner and runtime roles as needed, verify the grants and point an isolated app at the replacement internal URL. For hosted data, follow the [hosted recovery procedure](HOSTED-ROLLOUT.md#roll-back-after-hosted-accounts-exist) before resuming traffic. Never restore over a live database.
+
+For a local encrypted dump, use a fresh isolated project with `COMPOSE_FILE=compose.yaml:compose.local.yaml` and a private Bash shell with access to the decryption key.
 
 ```sh
 set -o pipefail
@@ -88,15 +103,18 @@ docker compose exec -T app php -d memory_limit=1G bin/console app:archive import
 
 ## Updates
 
-Review dependency and image security updates, run tests and build a tagged image. Take a verified backup. Pause writes for the upgrade. The app startup applies pending migrations. Verify sign-in, a rating and an export before resuming normal use. Roll back to the previous image only if its schema is compatible. Otherwise restore the pre-update dump into a fresh volume. PostgreSQL major upgrades need an explicit migration. Never change the major and reuse the volume blindly.
+Review dependency and image security updates, run tests and build a tagged image. Take a verified backup. Pause writes for the upgrade. Self-hosted startup applies pending migrations. For hosted deployments, run the migration job and verify grants before starting the new revision. Verify sign-in, a rating and an export before resuming normal use. Roll back to the previous image only if its schema is compatible. Otherwise restore the pre-update dump into a fresh volume. PostgreSQL major upgrades need an explicit migration. Never change the major and reuse the volume blindly.
 
 The collection ownership migration assigns existing decks, cards, images, schedules and review history to the existing owner without rotating credentials. The upgrade copies the server's study time zone and daily new-card limit to the owner. Change these preferences in Settings after the upgrade. The environment still supplies defaults for accounts without saved preferences. If you imported data before creating an owner, provision the owner with `app:owner` on the previous release before retrying the upgrade. Back up the database before migrating. Use the pre-upgrade backup with the previous image if you need to roll back.
 
 ## Hosted staging
 
-Create a separate empty database before enabling hosted mode. Apply the migrations in a maintenance job with the database owner's credentials and the default deployment mode. Set `RECALL_DATABASE_URL` to the restricted runtime credentials in the hosted Compose resource. In hosted mode the startup command verifies the schema and runtime role before serving requests. Hosted requests require an HTTPS reverse proxy and an exact `RECALL_PUBLIC_ORIGIN`, for example `https://recall.example.invalid`. Use separate hostnames, secrets, session volumes and backup sets. Do not copy the personal PostgreSQL volume or run `app:owner` on the hosted database.
+Use a new empty PostgreSQL resource and the application settings from [PostgreSQL in Coolify](#postgresql-in-coolify). Keep hostnames, secrets, session volumes and backups separate from personal installations. Never run `app:owner` on the hosted database.
 
-If you deploy the Dockerfile directly with a separate PostgreSQL resource, set `DATABASE_URL` and `REQUIRE_HTTPS_PROXY=1` on the app resource. In Coolify, make deployment settings and secrets available at runtime only. Asset compilation runs without the hosted database checks. The application runs those checks at startup using the restricted runtime credentials.
+1. Run a private one-off maintenance job from the production image on the database network. Supply the database owner's internal `DATABASE_URL` only to that job. Run `RECALL_DEPLOYMENT_MODE=self-hosted php bin/console doctrine:migrations:migrate --no-interaction` without starting the web server.
+2. Provision the restricted login and apply the grants below using the database owner. Keep the web app free of owner credentials.
+3. Set `RECALL_DEPLOYMENT_MODE=hosted`, `DATABASE_URL=postgresql://recall_runtime:PASSWORD@INTERNAL_HOST:5432/recall` (replace all placeholders), `APP_SECRET`, `TOTP_KEY`, `TRUSTED_PROXIES` and an exact HTTPS `RECALL_PUBLIC_ORIGIN` such as `https://recall.example.invalid`. For Dockerfile deployments set `REQUIRE_HTTPS_PROXY=1`. Use runtime-only settings.
+4. Deploy with registration closed. Startup verifies the schema and restricted role before serving requests. Check `/health` and the proxied login page.
 
 Grant the hosted runtime role schema usage and the table permissions below after migrations. The example uses the database's `public` schema and an already provisioned `recall_runtime` login dedicated to this database.
 

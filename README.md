@@ -8,6 +8,10 @@ You can run Recall for free on your own infrastructure. You control the database
 
 Both deployment modes use this repository and the same study engine. **Only self-hosting is publicly available today.** The hosted mode is ready for an isolated staging rehearsal with registration and billing closed by default. See the [product comparison](docs/PRODUCT.md) and [hosted rollout](docs/ROADMAP.md#hosted-rollout).
 
+## Deploy with Coolify
+
+Create a private PostgreSQL 18 resource in Coolify, then deploy the app using the Dockerfile or the root `compose.yaml`. Both expect the internal PostgreSQL connection string in `DATABASE_URL`. The production stack only runs the app. Follow the [deployment and upgrade instructions](docs/DEPLOYMENT.md#postgresql-in-coolify) before switching an existing database or enabling hosted mode.
+
 ## Run locally
 
 Install Docker with Compose v2 and OpenSSL. Clone the repository, enter its root and run the following in a private terminal.
@@ -19,7 +23,14 @@ docker compose up -d --build --wait
 docker compose exec app php bin/console app:owner
 ```
 
-The first command creates a private .env once and sets `TRUSTED_PROXIES=127.0.0.1` for direct local access. Add that line manually to an existing local .env. Keep the file safe. For Coolify, set the actual proxy address as described in [deployment](docs/DEPLOYMENT.md). On later shells, set COMPOSE_FILE again. The local override publishes only [localhost:3000](http://localhost:3000). The first build needs internet access to install locked dependencies. Node is used at build time only.
+The first command creates a private local `.env` once. The local override adds PostgreSQL and publishes the app only on [localhost:3000](http://localhost:3000). Set `COMPOSE_FILE` again in later shells. Keep your existing secrets when upgrading. If missing, add these lines to the local `.env` after `POSTGRES_PASSWORD`:
+
+```dotenv
+DATABASE_URL=postgresql://recall:${POSTGRES_PASSWORD}@db:5432/recall
+TRUSTED_PROXIES=127.0.0.1
+```
+
+The first build needs internet access to install locked dependencies. Node is used at build time only.
 
 Use a browser with native import maps (Safari 16.4 or newer, Firefox 108 or newer, or a current Chromium browser) for JavaScript features. No external polyfill is loaded.
 
