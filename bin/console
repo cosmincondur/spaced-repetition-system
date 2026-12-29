@@ -3,9 +3,18 @@
 
 declare(strict_types=1);
 
+use App\DeploymentMode;
+use App\Hosted\HostedMigration;
 use App\Kernel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\ArgvInput;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
-exit((new Application(new Kernel(getenv('APP_ENV') ?: 'prod', getenv('APP_ENV') === 'dev')))->run());
+$kernel = new Kernel(getenv('APP_ENV') ?: 'prod', getenv('APP_ENV') === 'dev');
+$input = new ArgvInput();
+if (DeploymentMode::Hosted === DeploymentMode::fromEnvironment() && 'doctrine:migrations:migrate' === $input->getFirstArgument()) {
+    exit(HostedMigration::run($kernel, $input));
+}
+
+exit((new Application($kernel))->run($input));

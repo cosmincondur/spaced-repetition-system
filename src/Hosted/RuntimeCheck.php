@@ -14,6 +14,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 final readonly class RuntimeCheck
 {
@@ -34,17 +35,22 @@ final readonly class RuntimeCheck
             return;
         }
         $request = $event->getRequest();
-        if ('/health' !== $request->getPathInfo()) {
-            if ($request->getSchemeAndHttpHost() !== $this->publicOrigin) {
-                throw new AccessDeniedHttpException('Use the configured Recall origin.');
-            }
-            if (!$request->isMethodSafe()) {
-                $origin = $request->headers->get('Origin');
-                $referer = $request->headers->get('Referer');
-                if ((null !== $origin && $origin !== $this->publicOrigin)
-                    || (null === $origin && null !== $referer && !str_starts_with($referer, $this->publicOrigin.'/'))) {
-                    throw new AccessDeniedHttpException('Recall requires same-origin writes.');
-                }
+        // Coolify needs a live server before its Post-deployment command can run.
+        if ('/health' === $request->getPathInfo()) {
+            $this->checkConfiguration();
+
+            return;
+        }
+
+        if ($request->getSchemeAndHttpHost() !== $this->publicOrigin) {
+            throw new AccessDeniedHttpException('Use the configured Recall origin.');
+        }
+        if (!$request->isMethodSafe()) {
+            $origin = $request->headers->get('Origin');
+            $referer = $request->headers->get('Referer');
+            if ((null !== $origin && $origin !== $this->publicOrigin)
+                || (null === $origin && null !== $referer && !str_starts_with($referer, $this->publicOrigin.'/'))) {
+                throw new AccessDeniedHttpException('Recall requires same-origin writes.');
             }
         }
         $this->check();
@@ -53,12 +59,13 @@ final readonly class RuntimeCheck
     #[AsEventListener]
     public function command(ConsoleCommandEvent $event): void
     {
-        if (DeploymentMode::Hosted === DeploymentMode::fromEnvironment()) {
+        if (DeploymentMode::Hosted === DeploymentMode::fromEnvironment()
+            && 'doctrine:migrations:migrate' !== $event->getCommand()?->getName()) {
             $this->check();
         }
     }
 
-    public function check(): void
+    private function checkConfiguration(): void
     {
         if (!$this->requireHttpsProxy) {
             throw new \RuntimeException('Hosted Recall requires an HTTPS reverse proxy.');
@@ -78,6 +85,14 @@ final readonly class RuntimeCheck
         if (!$restricted) {
             throw new \RuntimeException('Hosted Recall requires a restricted PostgreSQL runtime role.');
         }
+        $this->accounts->check();
+        $this->billing->check();
+        $this->retention->check();
+    }
+
+    public function check(): void
+    {
+        $this->checkConfiguration();
         $isolated = $this->db->fetchOne(<<<'SQL'
             WITH collection(name) AS (
                 VALUES ('deck'), ('card'), ('tag'), ('card_tag'), ('card_scheduling'), ('review'), ('progress_reset')
@@ -100,13 +115,10 @@ final readonly class RuntimeCheck
                AND to_regclass('hosted_account_removal') IS NOT NULL
             SQL);
         if (!$isolated || !$hostedTables) {
-            throw new \RuntimeException('Hosted Recall requires migrated collection tables with row security and runtime grants.');
+            throw new ServiceUnavailableHttpException(10, 'Hosted Recall requires migrated collection tables with row security and runtime grants.');
         }
         if ($this->db->fetchOne('SELECT EXISTS(SELECT FROM app_user WHERE is_owner)')) {
             throw new \RuntimeException('Hosted Recall requires a separate database without a self-hosted owner.');
         }
-        $this->accounts->check();
-        $this->billing->check();
-        $this->retention->check();
     }
 }

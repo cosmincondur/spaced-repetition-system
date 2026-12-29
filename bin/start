@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 
-if [ "${RECALL_DEPLOYMENT_MODE-self-hosted}" = hosted ]; then
-    # Hosted migrations run separately with the database owner's credentials.
-    php bin/console about --no-interaction
-else
+# Coolify runs the hosted migration with docker exec after the health check.
+# Keep the migration password out of FrankenPHP's process environment.
+unset RECALL_MIGRATION_PASSWORD
+if [ "${RECALL_DEPLOYMENT_MODE-self-hosted}" != hosted ]; then
     php bin/console doctrine:migrations:migrate --no-interaction
 fi
 

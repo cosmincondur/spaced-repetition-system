@@ -43,3 +43,4 @@ jobs:
             $page = file_get_contents("http://127.0.0.1:8080/login", false, $context);
             exit(is_string($page) && str_contains($page, "name=\"_csrf_token\"") ? 0 : 1);
           '
+          sh tests/hosted-deploy.sh
