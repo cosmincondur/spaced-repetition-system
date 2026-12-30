@@ -4,7 +4,7 @@ Keep each installation's database, sessions, secrets and backups separate. The f
 
 Publish configuration examples with placeholders. Keep live environment files, deployment credentials, database snapshots and user content private.
 
-Set `RECALL_DEPLOYMENT_MODE` in the deployment's runtime environment. Omit it or set it to `self-hosted` for the single-owner workflow. The application rejects empty and unknown values. Use `hosted` with a separate database and a restricted runtime role. Public accounts and billing remain closed at this stage.
+Set `RECALL_DEPLOYMENT_MODE` in the deployment's runtime environment. Omit it or set it to `self-hosted` for the single-owner workflow. The application rejects empty and unknown values. Use `hosted` with a separate database and a restricted runtime role. Registration and billing are disabled by default.
 
 ## PostgreSQL in Coolify
 
@@ -79,8 +79,9 @@ Omit these settings for the first closed deployment. When enabling features, app
 
 | Variable | When to set it |
 | --- | --- |
-| `RECALL_MAILER_DSN` | Supply an `smtp://` or `smtps://` DSN with encoded credentials and verified TLS before enabling registration, recovery or account retirement. |
+| `RECALL_MAILER_DSN` | Supply an `smtp://` or `smtps://` DSN with encoded credentials and verified TLS before enabling registration, recovery, upgrade requests or account retirement. |
 | `RECALL_MAIL_FROM` | Use a verified sender email address. Schedule `php bin/console app:hosted-mail:deliver` every minute. |
+| `RECALL_UPGRADE_EMAIL` | Private destination for manual Plus and Pro requests. Set a single email address with SMTP configured and Stripe disabled. Omit to close requests. |
 | `RECALL_RECOVERY_ENABLED` | Defaults to `0`. Set to `1` to enable password reset. Test delivery and session revocation. |
 | `RECALL_BILLING_ENABLED` | Defaults to `0`. Set to `1` only with the four Stripe settings below. |
 | `RECALL_BILLING_LIVE` | Defaults to `0` for Stripe test mode. Use `1` only with matching live credentials and prices. |
@@ -126,11 +127,37 @@ Production Compose sets `REQUIRE_HTTPS_PROXY=1`. Symfony returns HTTP 503 before
 
 Use one HTTPS domain for the entire Recall service. The hosted homepage serves English at `/` and Romanian at `/ro_RO`. Plan limits appear at `/pricing` and `/ro_RO/pricing`. The app uses local assets. No separate website deployment or marketing variable is required.
 
-The landing page links to `/login` and shows `/register` only with `RECALL_REGISTRATION_MODE=public`. Test email delivery first. Invite links continue to work in invite mode. The free card allowance comes from the same plan as the quota check. Paid plans are listed only with billing enabled in live mode.
+On the first visit, Cloudflare’s `CF-IPCountry: RO` selects Romanian. Other or missing values default to English. A manual language choice takes precedence for the session, including sign-in and registration. The country hint has no effect on access control. Avoid caching these personalized pages and redirects at the proxy.
+
+The landing page, pricing page and login form offer free registration at `/register` when `RECALL_REGISTRATION_MODE=public`. Invite links continue to work in invite mode. All three plans are visible even when billing is off. [Plan](../src/Hosted/Billing/Plan.php) defines card limits and monthly USD prices. Free includes 100 cards, Plus costs $2 for 1,000 and Pro costs $5 for 10,000. Archived cards count toward the limit. Check the displayed prices against Stripe before enabling live checkout.
 
 Hosted sign-in, deck selection and ratings use `/study`. Signed-in visitors to the homepage go there too. Self-hosted study stays at `/` behind authentication. Marketing routes are absent from the self-hosted router.
 
 When moving from a separate website, deploy Recall first and confirm the hosted plan page works. Then remove any proxy overrides for the landing paths. Verify both languages, sign-in, and registration when enabled.
+
+### Open free registration and collect upgrade requests
+
+1. Keep the existing hosted settings, including the public HTTPS origin and database credentials. Configure the SMTP DSN with URL-encoded credentials and a verified sender. Set a private inbox for requests. Keep both billing flags at zero and omit Stripe credentials.
+2. In Coolify **Scheduled Tasks**, run `php bin/console app:hosted-mail:deliver` in the application every minute (`* * * * *`). This delivers queued verification and recovery emails. Test email delivery with a controlled inbox before opening registration.
+3. Edit the existing production variables in place. Replace the sample values below. Use the SMTP host, port and TLS scheme from the provider. Save and redeploy.
+
+```dotenv
+# coolify: buildtime=false runtime=true
+RECALL_MAILER_DSN=smtps://<encoded-user>:<encoded-password>@<smtp-host>:465
+# coolify: buildtime=false runtime=true
+RECALL_MAIL_FROM=<verified-sender>
+# coolify: buildtime=false runtime=true
+RECALL_UPGRADE_EMAIL=<private-inbox>
+# coolify: buildtime=false runtime=true
+RECALL_BILLING_ENABLED=0
+# coolify: buildtime=false runtime=true
+RECALL_BILLING_LIVE=0
+# coolify: buildtime=false runtime=true
+RECALL_REGISTRATION_MODE=public
+```
+
+4. In a private window, create a Free account, verify its email, sign in and open `/pricing`. Request Plus and confirm the inbox receives the plan, price and verified reply address. The plan must remain Free. Requests go directly through SMTP on submission, with a limit of three per account per hour. If delivery fails, check SMTP and retry. There is no automatic retry for upgrade requests.
+5. Omit `RECALL_UPGRADE_EMAIL` and redeploy to stop requests independently of registration. Setting `RECALL_REGISTRATION_MODE=closed` also stops verification of pending registrations. Neither action changes existing subscriptions or the export format.
 
 ## Sign-in checks after deployment (single owner)
 
@@ -246,7 +273,7 @@ See [optional hosted features](#optional-hosted-features) for the email, billing
 
 Use `php bin/console app:hosted:invite EMAIL` for invitations. Run `php bin/console app:hosted-mail:deliver` every minute through a supervised job. Set the reverse proxy to suppress request targets containing invitation, verification or reset tokens in access logs.
 
-Configure Stripe Checkout and Customer Portal for the staged prices, scheduled downgrades and end-of-term cancellation. Point Stripe snapshot events at `/billing/webhook`. Subscribe to Checkout completion and asynchronous payment success, subscription creation, updates and deletion, and invoice payments and payment failures. Run `php bin/console app:billing:work` frequently and run it with `--reconcile` independently. Alert on delayed and exhausted retries.
+Only when enabling Stripe, configure Checkout and Customer Portal for the staged prices, scheduled downgrades and end-of-term cancellation. Point Stripe snapshot events at `/billing/webhook`. Subscribe to Checkout completion and asynchronous payment success, subscription creation, updates and deletion, and invoice payments and payment failures. Run `php bin/console app:billing:work` frequently and run it with `--reconcile` independently. Alert on delayed and exhausted retries.
 
 Run `php bin/console app:hosted-retention` in report mode first. Use a separate worker login with the runtime grants plus the privileges below. Grant this worker login only to the scheduled job. Once account closure, notices, the paid-period policy and restore procedures have been verified, run the command daily with `--apply`. The job keeps collections inaccessible while an open subscription or Checkout needs reconciliation. Save the minimal removal registry separately for the lifetime of retained database backups. After importing the latest registry into a restored database, run `app:hosted-retention --reapply-removals` to report matches, then add `--apply` to remove those accounts before reopening access. Reconcile subscription state after restoration.
 

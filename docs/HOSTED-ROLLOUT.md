@@ -25,9 +25,9 @@ Use the [deployment instructions](DEPLOYMENT.md) for release configuration, data
 ## 4. Launch hosted Recall
 
 1. Route the public hostname to the separate hosted resource after the personal move is verified. Start with an empty hosted database and new secrets. Check that an old session or a known personal resource URL gives no access to personal data on the public hostname.
-2. In staging, verify account invitations, email verification, password reset and session revocation with a test inbox. Verify Stripe Checkout, Customer Portal, webhook replay, retries, cancellation and plan changes in test mode. Verify the alert path for failed mail, stale backups, low disk space and delayed billing events.
+2. In staging, verify account invitations, email verification, password reset and session revocation with a test inbox. Before enabling billing, verify Stripe Checkout, Customer Portal, webhook replay, retries, cancellation and plan changes in test mode. Verify the alert path for failed mail, stale backups, low disk space and delayed billing events.
 3. Confirm who bills customers, prices and tax handling, cancellation and grace periods, the policy for inactive accounts, the operator and the recovery objectives. Open invited beta after approval and record the results before enabling public registration or payments.
-4. The CyberHalla Products section can show the self-hosted install link throughout the rollout. Set `RECALL_HOSTED_PUBLIC=1` on the CyberHalla site only when the public service is ready. Verify the Products navigation and both links on `/` and `/ro_RO`.
+4. Point the product catalog at the hosted homepage. Verify English and Romanian landing pages and the free registration link. For a launch without Stripe, follow [manual upgrade requests](DEPLOYMENT.md#open-free-registration-and-collect-upgrade-requests). Verify that a request sends email without charging the user or changing their plan.
 
 ## Roll back after hosted accounts exist
 
