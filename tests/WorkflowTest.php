@@ -499,6 +499,66 @@ final class WorkflowTest extends WebTestCase
         }
     }
 
+    public function testAnonymousRequestToProtectedPageStartsNoSession(): void
+    {
+        // The entry point's target path used to start a session for every anonymous
+        // request, leaving one session file per request on the sessions volume.
+        $this->client->request('GET', '/cards');
+        self::assertResponseRedirects('/login');
+        self::assertFalse($this->client->getRequest()->getSession()->isStarted());
+        self::assertSame([], $this->client->getRequest()->getSession()->all());
+        self::assertResponseNotHasHeader('Set-Cookie');
+
+        $this->client->request('POST', '/cards/diagram-preview', ['source' => 'A --> B']);
+        self::assertResponseRedirects('/login', 303);
+        self::assertResponseNotHasHeader('Set-Cookie');
+    }
+
+    public function testRestoreRejectsOversizedCardFields(): void
+    {
+        [$user] = $this->owner();
+        $this->client->loginUser($user);
+        $this->fixture();
+        $this->client->request('GET', '/settings');
+        $this->client->submitForm('Download JSON');
+        $archive = json_decode($this->client->getInternalResponse()->getContent(), false, flags: JSON_THROW_ON_ERROR);
+        $archive->card[0]->question = str_repeat('a', 65537);
+        $file = tempnam(sys_get_temp_dir(), 'recall-test-');
+        try {
+            file_put_contents($file, json_encode($archive, JSON_THROW_ON_ERROR));
+            $this->db->executeStatement('TRUNCATE deck, tag CASCADE');
+            $this->client->request('GET', '/settings');
+            $this->client->submitForm('Restore JSON', ['archive' => $file]);
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('[role="status"]', 'A card exceeds the maximum question, answer or source length.');
+            self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM card'));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testCardFieldsAreBounded(): void
+    {
+        $this->owner();
+        $this->decks->save(null, 'Limits', '', null);
+        $deck = $this->decks->options()[0]['id'];
+        $max = str_repeat('a', 65536);
+        $this->cards->save(null, ['question' => $max, 'answer' => $max, 'deck_id' => $deck, 'source' => ''], '', 0);
+        self::assertSame(1, $this->db->fetchOne('SELECT count(*) FROM card'));
+
+        foreach (['question', 'answer'] as $field) {
+            $data = ['question' => 'Q', 'answer' => 'A', 'deck_id' => $deck, 'source' => ''];
+            $data[$field] = str_repeat('a', 65537);
+            try {
+                $this->cards->save(null, $data, '', 0);
+                self::fail("Expected the oversized $field to be rejected.");
+            } catch (\DomainException $e) {
+                self::assertStringContainsString('65536', $e->getMessage());
+            }
+        }
+        self::assertSame(1, $this->db->fetchOne('SELECT count(*) FROM card'));
+    }
+
     public function testSessionPersistsOnlyAfterVerificationAndExpiresExactlyOnce(): void
     {
         $clock = self::mockTime();

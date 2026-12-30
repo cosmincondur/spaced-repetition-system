@@ -1,7 +1,7 @@
 <div class="card-side">
     <label>{{ side|capitalize }}
         {% if side == 'answer' %}<small>Markdown and fenced code supported</small>{% endif %}
-        <textarea name="{{ side }}" placeholder="{{ placeholder }}" rows="{{ rows }}" {{ side == 'question' ? 'autofocus' }}>{{ card.(side)|default('') }}</textarea>
+        <textarea name="{{ side }}" placeholder="{{ placeholder }}" rows="{{ rows }}" maxlength="65536" {{ side == 'question' ? 'autofocus' }}>{{ card.(side)|default('') }}</textarea>
     </label>
     <div class="card-side-tools">
         <details class="diagram-editor" {{ diagrams[side] ? 'open' }} data-controller="card-editor" data-card-editor-url-value="{{ path('card_diagram_preview') }}">

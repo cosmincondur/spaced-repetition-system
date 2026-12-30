@@ -129,9 +129,17 @@ final readonly class CollectionArchive
                     if (!$row instanceof \stdClass || array_diff($keys, array_keys((array) $row)) || count($keys) !== count((array) $row)) {
                         throw new \DomainException('Invalid record structure.');
                     }
-                    if ('card' === $table && 2 === $version) {
-                        CardImage::validate($row->question_image);
-                        CardImage::validate($row->answer_image);
+                    if ('card' === $table) {
+                        // Restore bypasses Cards::save(), so enforce the same field limits
+                        // here; an oversized imported card could never be edited again.
+                        if (!is_string($row->question) || !is_string($row->answer) || !is_string($row->source)
+                            || mb_strlen($row->question) > 65536 || mb_strlen($row->answer) > 65536 || mb_strlen($row->source) > 1024) {
+                            throw new \DomainException('A card exceeds the maximum question, answer or source length.');
+                        }
+                        if (2 === $version) {
+                            CardImage::validate($row->question_image);
+                            CardImage::validate($row->answer_image);
+                        }
                     }
                 }
                 $columns = implode(',', $keys);

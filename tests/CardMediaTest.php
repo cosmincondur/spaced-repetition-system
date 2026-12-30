@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use App\Library\DiagramRenderer;
 use App\Library\Markdown;
 use PHPUnit\Framework\TestCase;
 
@@ -63,5 +64,25 @@ final class CardMediaTest extends TestCase
         self::assertStringContainsString('&lt;script&gt;', $html);
         self::assertStringNotContainsString('<script>', $html);
         self::assertStringContainsString('class="language-php"', $html);
+    }
+
+    public function testDiagramLabelsAreBoundedInsideThePattern(): void
+    {
+        $renderer = new DiagramRenderer();
+        $eighty = str_repeat('a', 80);
+        self::assertNotNull($renderer->renderSource($eighty.' --> '.$eighty));
+        self::assertNull($renderer->renderSource(str_repeat('a', 81).' --> B'));
+        self::assertNull($renderer->renderSource('A --> '.str_repeat('b', 81)));
+        self::assertNull($renderer->renderSource(str_repeat("A --> B\n", 3000)));
+    }
+
+    public function testDiagramSourceWithLongSpaceRunIsNotQuadratic(): void
+    {
+        // Regression: the unbounded pattern needed ~3.2s for this line (measured on
+        // PHP 8.6) and ~52s at 200k spaces, on every render of the stored card.
+        $renderer = new DiagramRenderer();
+        $start = microtime(true);
+        self::assertNull($renderer->renderSource('a'.str_repeat(' ', 50000).'b'));
+        self::assertLessThan(1.5, microtime(true) - $start);
     }
 }

@@ -78,8 +78,9 @@ final readonly class Cards
         if (DeploymentMode::Hosted === DeploymentMode::fromEnvironment() && array_filter($images, 'is_array')) {
             throw new \DomainException('New image uploads are disabled on managed Recall.');
         }
-        if ('' === $data['question'] || '' === $data['answer'] || mb_strlen($data['source']) > 1024) {
-            throw new \DomainException('Enter a question, answer and an optional source up to 1024 characters.');
+        if ('' === $data['question'] || '' === $data['answer'] || mb_strlen($data['source']) > 1024
+            || mb_strlen($data['question']) > 65536 || mb_strlen($data['answer']) > 65536) {
+            throw new \DomainException('Enter a question and answer of up to 65536 characters each and an optional source up to 1024 characters.');
         }
         $names = array_unique(array_filter(array_map('trim', explode(',', mb_strtolower($tags))), 'strlen'));
         if (count($names) > 30 || array_filter($names, static fn ($name) => mb_strlen($name) > 60)) {
