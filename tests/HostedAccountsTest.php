@@ -82,7 +82,7 @@ final class HostedAccountsTest extends WebTestCase
     #[WithEnvironmentVariable('RECALL_REGISTRATION_MODE', 'closed')]
     public function testHostedLandingDoesNotOpenRegistrationOrStudy(): void
     {
-        foreach (['/' => 'en', '/ro_RO' => 'ro', '/pricing' => 'en', '/ro_RO/pricing' => 'ro'] as $path => $lang) {
+        foreach (['/' => 'en', '/pricing' => 'en', '/ro_RO' => 'ro', '/ro_RO/pricing' => 'ro'] as $path => $lang) {
             $this->client->request('GET', $path.'?utm_source=test');
             self::assertResponseIsSuccessful();
             self::assertSelectorExists('html[lang="'.$lang.'"]');
@@ -90,6 +90,9 @@ final class HostedAccountsTest extends WebTestCase
             self::assertSelectorExists('a[href="/login"]');
             self::assertSelectorNotExists('a[href="/register"]');
             self::assertSelectorNotExists('form');
+            self::assertSelectorTextContains('#free', '$0');
+            self::assertSelectorTextContains('#plus', '$2');
+            self::assertSelectorTextContains('#pro', '$5');
         }
         $this->client->request('GET', '/register');
         self::assertResponseStatusCodeSame(404);
@@ -190,7 +193,7 @@ final class HostedAccountsTest extends WebTestCase
     #[WithEnvironmentVariable('RECALL_RECOVERY_ENABLED', '1')]
     public function testAccountEndpointsAreInertInSelfHostedMode(): void
     {
-        foreach (['/ro_RO', '/pricing', '/ro_RO/pricing', '/register', '/forgot-password', '/verify-email/'.str_repeat('a', 64), '/reset-password/'.str_repeat('a', 64)] as $path) {
+        foreach (['/pricing/request', '/ro_RO', '/pricing', '/ro_RO/pricing', '/register', '/forgot-password', '/verify-email/'.str_repeat('a', 64), '/reset-password/'.str_repeat('a', 64)] as $path) {
             $this->client->request('GET', $path);
             self::assertResponseStatusCodeSame(404);
             $this->client->request('POST', $path);
@@ -213,12 +216,12 @@ final class HostedAccountsTest extends WebTestCase
         self::assertSelectorTextContains('h1', 'Ține minte ce înveți.');
         self::assertSelectorExists('details summary');
         self::assertSelectorExists('a[href="/register"]');
-        $this->client->clickLink('Creează un cont');
+        $this->client->clickLink('Creează un cont gratuit');
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('input[name="invite"]');
-        self::assertSelectorTextContains('#retention-policy', 'Signing in resets the six-month period.');
-        $this->client->submitForm('Send email', ['email' => 'Learner@Example.Invalid']);
-        self::assertSelectorTextContains('h1', 'Check your email');
+        self::assertSelectorTextContains('#retention-policy', 'Fiecare autentificare');
+        $this->client->submitForm('Trimite e-mailul', ['email' => 'Learner@Example.Invalid']);
+        self::assertSelectorTextContains('h1', 'Verifică e-mailul');
         self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM app_user'));
         $token = $this->db->fetchAssociative('SELECT purpose, email, token_hash FROM hosted_account_token');
         self::assertSame('verify-public', $token['purpose']);
@@ -227,6 +230,105 @@ final class HostedAccountsTest extends WebTestCase
         self::assertFalse(self::getContainer()->get(HostedAccounts::class)->verify($token['token_hash'], 'synthetic account password'));
         $this->client->request('GET', '/forgot-password');
         self::assertResponseStatusCodeSame(404);
+    }
+
+    #[WithEnvironmentVariable('RECALL_DEPLOYMENT_MODE', 'hosted')]
+    #[WithEnvironmentVariable('REQUIRE_HTTPS_PROXY', '1')]
+    #[WithEnvironmentVariable('RECALL_PUBLIC_ORIGIN', 'https://hosted.example.invalid')]
+    #[WithEnvironmentVariable('RECALL_REGISTRATION_MODE', 'closed')]
+    public function testCountryHintAndExplicitEnglishPreference(): void
+    {
+        $this->client->setServerParameter('HTTP_CF_IPCOUNTRY', 'RO');
+        $this->client->request('GET', '/?utm_source=launch');
+        self::assertResponseRedirects('/ro_RO?utm_source=launch');
+        $this->client->followRedirect();
+        self::assertSelectorExists('html[lang="ro"]');
+        $this->client->request('GET', '/pricing');
+        self::assertResponseRedirects('/ro_RO/pricing');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('h1', 'Planuri și prețuri');
+        $this->client->clickLink('English');
+        self::assertResponseRedirects('/pricing');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('h1', 'Plans and pricing');
+        $this->client->request('GET', '/');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('html[lang="en"]');
+        $this->client->clickLink('Română');
+        self::assertSelectorExists('html[lang="ro"]');
+        $this->client->request('GET', '/login');
+        self::assertSelectorTextContains('h1', 'Bine ai revenit');
+    }
+
+    #[WithEnvironmentVariable('RECALL_DEPLOYMENT_MODE', 'hosted')]
+    #[WithEnvironmentVariable('REQUIRE_HTTPS_PROXY', '1')]
+    #[WithEnvironmentVariable('RECALL_PUBLIC_ORIGIN', 'https://hosted.example.invalid')]
+    #[WithEnvironmentVariable('RECALL_REGISTRATION_MODE', 'public')]
+    #[WithEnvironmentVariable('RECALL_MAILER_DSN', 'smtp://localhost')]
+    #[WithEnvironmentVariable('RECALL_MAIL_FROM', 'noreply@example.invalid')]
+    #[WithEnvironmentVariable('RECALL_UPGRADE_EMAIL', 'plans@example.invalid')]
+    #[WithEnvironmentVariable('RECALL_BILLING_ENABLED', '0')]
+    public function testVerifiedUpgradeUsesTheAccountEmailAndNeverChangesThePlan(): void
+    {
+        $mailer = new class implements MailerInterface {
+            public array $messages = [];
+            public bool $fail = false;
+
+            public function send(RawMessage $message, ?Envelope $envelope = null): void
+            {
+                if ($this->fail) {
+                    throw new TransportException('Synthetic outage');
+                }
+                $this->messages[] = $message;
+            }
+        };
+        self::getContainer()->set('app.upgrade_mailer', $mailer);
+        $address = 'learner@example.invalid';
+        $password = 'synthetic account password';
+        $this->db->executeStatement(<<<'SQL'
+            INSERT INTO app_user (id, email, password, encrypted_seed, backup_codes, is_owner, email_verified_at)
+            VALUES (gen_random_uuid(), ?, ?, '', '[]', false, CURRENT_TIMESTAMP)
+            SQL, [$address, password_hash($password, PASSWORD_DEFAULT)]);
+        $this->client->request('POST', '/pricing/request', ['plan' => 'pro']);
+        self::assertResponseRedirects('/login');
+        $this->client->request('GET', '/pricing');
+        self::assertSelectorTextContains('#free', 'Create a free account');
+        $this->client->clickLink('Sign in to request Plus');
+        $this->client->submitForm('Sign in', ['_username' => $address, '_password' => $password]);
+        self::assertResponseRedirects('/pricing#plus', 303);
+        $this->client->request('POST', '/pricing/request', ['plan' => 'plus', '_token' => 'bad']);
+        self::assertResponseStatusCodeSame(403);
+        $page = $this->client->request('GET', '/pricing');
+        self::assertSelectorTextContains('#free', 'Your plan');
+        self::assertSelectorNotExists('form[action="/billing/checkout"]');
+        $token = $page->filter('#plus input[name="_token"]')->attr('value');
+        $this->client->request('POST', '/pricing/request', ['plan' => 'free', '_token' => $token]);
+        self::assertResponseStatusCodeSame(404);
+        self::assertCount(0, $mailer->messages);
+        $this->client->request('POST', '/pricing/request', ['plan' => 'plus', '_token' => $token, 'email' => 'fake@example.invalid']);
+        self::assertResponseRedirects('/pricing', 303);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'Request sent');
+        self::assertCount(1, $mailer->messages);
+        $message = $mailer->messages[0];
+        self::assertSame('plans@example.invalid', $message->getTo()[0]->getAddress());
+        self::assertSame($address, $message->getReplyTo()[0]->getAddress());
+        self::assertStringContainsString('Plus (2 USD/month)', $message->getTextBody());
+        $this->client->request('GET', '/ro_RO/pricing');
+        $this->client->submitForm('Solicită Pro');
+        self::assertResponseRedirects('/ro_RO/pricing', 303);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'Am trimis cererea');
+        self::assertStringContainsString('Pro (5 USD/month)', $mailer->messages[1]->getTextBody());
+        $mailer->fail = true;
+        $this->client->submitForm('Solicită Pro');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'Nu am putut');
+        $this->client->submitForm('Solicită Pro');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'peste o oră');
+        self::assertCount(2, $mailer->messages);
+        self::assertSame(0, $this->db->fetchOne('SELECT count(*) FROM billing_account'));
     }
 
     private function link(?Email $message): string

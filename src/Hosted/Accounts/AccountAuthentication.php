@@ -6,6 +6,7 @@ namespace App\Hosted\Accounts;
 
 use App\DeploymentMode;
 use App\Entity\User;
+use App\Hosted\Billing\Plan;
 use Doctrine\DBAL\Connection;
 use Scheb\TwoFactorBundle\Security\Authentication\Token\TwoFactorTokenInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -71,6 +72,16 @@ final readonly class AccountAuthentication implements UserCheckerInterface
             $this->tokens->setToken(null);
             $event->getRequest()->getSession()->invalidate();
             $event->setResponse(new RedirectResponse('/login', 303));
+
+            return;
+        }
+        $request = $event->getRequest();
+        $target = Plan::tryFrom($request->request->getString('upgrade'));
+        if (null !== $target && Plan::Free !== $target) {
+            $event->setResponse(new RedirectResponse($this->urls->generate('hosted_pricing', [
+                '_locale' => $request->getLocale(),
+                '_fragment' => $target->value,
+            ]), 303));
 
             return;
         }

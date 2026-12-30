@@ -1,5 +1,5 @@
 description: Recall este o aplicație open source cu carduri de studiu și repetiție spațiată prin FSRS. Compară instalarea pe propriul server cu găzduirea CyberHalla.
-signup: Creează un cont
+signup: Creează un cont gratuit
 title: Ține minte ce înveți.
 how: Cum funcționează
 login: Intră în cont
@@ -26,7 +26,7 @@ study:
         text: Evaluezi cât de ușor ți-ai amintit răspunsul. Algoritmul FSRS folosește evaluarea pentru a stabili când vei revedea cardul.
 options:
     title: Unde rulezi Recall
-    preparing: Poți instala gratuit aplicația open source pe propriul server. Înscrierile pentru versiunea găzduită de CyberHalla sunt momentan închise.
+    preparing: Poți instala gratuit aplicația open source pe propriul server.
     live: Poți instala gratuit aplicația open source pe propriul server sau poți folosi serviciul găzduit de CyberHalla.
     feature: Funcție
     self_hosted: Pe serverul tău
@@ -54,8 +54,24 @@ options:
             self_hosted: Le gestionezi pe serverul tău
             managed: Le gestionează CyberHalla
 pricing: Planuri
-plans: Planuri și limite
-cards: carduri, inclusiv cele arhivate
-free: Gratuit
-paid: Prețul apare înainte de confirmarea plății.
+plans: Planuri și prețuri
+cards: carduri
+month: pe lună
 back: Despre Recall
+studyLink: La studiu
+current: Planul tău
+included: Inclus în planul tău
+ask: Solicită
+signinUpgrade: Intră în cont pentru
+manage: Gestionează abonamentul
+manual: Pentru Plus sau Pro, intră în cont și trimite cererea prin e-mail. Nu se face nicio plată, iar planul tău rămâne neschimbat.
+manualSigned: Trimitem echipei Recall adresa ta de e-mail și planul dorit. Nu se face nicio plată, iar planul tău rămâne neschimbat.
+unavailable: Cererile de upgrade sunt momentan închise.
+summary: Toate planurile includ pachete, carduri Markdown și programarea recapitulărilor. Cardurile arhivate se includ în limită.
+status:
+    invite: Conturile gratuite se pot crea momentan doar cu invitație.
+    closed: Înscrierile pentru conturi gratuite sunt momentan închise.
+feedback:
+    sent: Am trimis cererea. Îți vom răspunde pe adresa contului tău.
+    failed: Nu am putut trimite cererea. Încearcă din nou mai târziu.
+    limited: Ai trimis mai multe cereri într-un timp scurt. Încearcă din nou peste o oră.

@@ -8,6 +8,7 @@ use App\DeploymentMode;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
@@ -60,7 +61,7 @@ final class AccountSettings
     {
         $registration = $this->registration();
         $recovery = $this->recovery();
-        if ('closed' === $registration && !$recovery) {
+        if ('closed' === $registration && !$recovery && '' === self::value('RECALL_UPGRADE_EMAIL')) {
             return;
         }
 
@@ -74,6 +75,11 @@ final class AccountSettings
             throw new \RuntimeException('Hosted account email requires RECALL_MAIL_FROM and an SMTP RECALL_MAILER_DSN.');
         }
         $this->transport();
+    }
+
+    public function mailer(): Mailer
+    {
+        return new Mailer($this->transport());
     }
 
     public function transport(): EsmtpTransport

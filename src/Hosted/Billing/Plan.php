@@ -10,6 +10,15 @@ enum Plan: string
     case Plus = 'plus';
     case Pro = 'pro';
 
+    public function monthlyUsd(): int
+    {
+        return match ($this) {
+            self::Free => 0,
+            self::Plus => 2,
+            self::Pro => 5,
+        };
+    }
+
     public function limit(): int
     {
         return match ($this) {

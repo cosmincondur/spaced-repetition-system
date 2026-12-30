@@ -1,9 +1,10 @@
 {% extends 'base.html.twig' %}
+{% set ro = app.request.locale == 'ro' %}
 {% block body %}
 <section class="entrance">
-    <aside><img src="{{ asset('hills.svg') }}" alt=""><p>One card<br>at a time.</p></aside>
+    <aside><img src="{{ asset('hills.svg') }}" alt=""><p>{% if ro %}Câte un card<br>pe rând.{% else %}One card<br>at a time.{% endif %}</p></aside>
     <div class="credentials">
-        <div class="eyebrow">Private study space</div>
+        <div class="eyebrow">{{ ro ? 'Spațiul tău de studiu' : 'Private study space' }}</div>
         {% block form %}{% endblock %}
     </div>
 </section>

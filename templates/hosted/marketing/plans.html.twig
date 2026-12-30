@@ -1,0 +1,41 @@
+<section class="wrap plans" id="plans">
+    {% if pricing %}<h1>{{ copy.plans }}</h1>{% else %}<h2>{{ copy.plans }}</h2>{% endif %}
+    <p class="intro">{{ copy.summary }}</p>
+    {% for status in app.flashes('upgrade') %}
+        <p role="status" class="feedback {{ status }}">{{ copy.feedback[status] }}</p>
+    {% endfor %}
+    <div class="tiers">
+        {% for plan in plans %}
+            <article id="{{ plan.value }}">
+                <h3>{{ plan.name }}</h3>
+                <p class="price"><strong>${{ plan.monthlyUsd }}</strong> USD {{ copy.month }}</p>
+                <p>{{ plan.limit|number_format(0, '.', locale == 'ro' ? '.' : ',') }} {{ copy.cards }}</p>
+                {% if current == plan %}
+                    <strong>{{ copy.current }}</strong>
+                {% elseif current and plan.limit < current.limit %}
+                    <span>{{ copy.included }}</span>
+                {% elseif plan.value == 'free' %}
+                    {% if publicRegistration %}
+                        <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }}</a>
+                    {% else %}
+                        <p>{{ copy.status[registration] }}</p>
+                    {% endif %}
+                {% elseif manual and current %}
+                    <form method="post" action="{{ path('hosted_upgrade_request') }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('upgrade-request') }}">
+                        <button class="button primary" name="plan" value="{{ plan.value }}">{{ copy.ask }} {{ plan.name }}</button>
+                    </form>
+                {% elseif stripe and current %}
+                    <a class="button" href="{{ path('billing') }}">{{ copy.manage }}</a>
+                {% elseif manual or stripe %}
+                    <a class="button" href="{{ path('login', {upgrade: plan.value}) }}">{{ copy.signinUpgrade }} {{ plan.name }}</a>
+                {% endif %}
+            </article>
+        {% endfor %}
+    </div>
+    {% if manual %}
+        <p class="note">{{ current ? copy.manualSigned : copy.manual }}</p>
+    {% elseif not stripe %}
+        <p class="note">{{ copy.unavailable }}</p>
+    {% endif %}
+</section>

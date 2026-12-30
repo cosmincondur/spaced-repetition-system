@@ -41,12 +41,27 @@ table { margin-top: 32px; border-collapse: collapse; width: 100%; table-layout: 
 th, td { padding: 17px; vertical-align: top; border-bottom: 1px solid #d6ddd1 }
 th:first-child { width: 23% }
 thead { background: #e4ecdf }
-.plans { padding-top: 40px }
-.plans h2 { font-size: 1.8rem; margin-block: 24px 8px }
+.plans { padding-top: clamp(42px, 5vw, 72px) }
+.plans h1, .plans h2 { font-size: clamp(2.6rem, 5vw, 4.3rem); margin: 0 0 18px }
+.plans .intro { max-width: 62ch }
+.tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-block: 32px 20px }
+.tiers article { display: flex; flex-direction: column; padding: clamp(20px, 2.4vw, 34px); background: #fffef9; border: 1px solid #d6ddd1; border-radius: 22px; scroll-margin-top: 20px }
+.tiers article:first-child { background: #e4ecdf }
+.tiers article:target { outline: 3px solid #b6521f; outline-offset: 3px }
+.tiers h3 { margin: 0; font-size: 1.4rem }
+.tiers .price { margin-block: 22px 4px }
+.price strong { color: #173f35; font: 3.25rem/1 Georgia, serif; letter-spacing: -.05em }
+.tiers p:nth-child(3) { margin-bottom: 30px }
+.tiers article > :last-child { margin-top: auto }
+.tiers .button { width: 100%; padding: 12px 10px; text-align: center; justify-content: center; font: 600 .95rem/1.35 system-ui, sans-serif; cursor: pointer }
+.note, .availability { font-size: .96rem; margin-top: 15px }
+.feedback { background: #e4ecdf; border-radius: 12px; padding: 14px; margin-top: 16px }
+.feedback:not(.sent) { background: #f9e5d5; color: #73360b }
 @media (max-width: 850px) {
     nav .section { display: none }
-    .hero, ol { grid-template-columns: 1fr; gap: 36px }
-    .hero { max-width: 570px }
+    .hero, ol, .tiers { grid-template-columns: 1fr; gap: 36px }
+    .hero, .plans { max-width: 570px }
+    .tiers { gap: 14px }
     .scene { padding: 115px 7% 72px; min-height: 390px }
     ol { gap: 24px }
     h3 { margin-top: 10px }

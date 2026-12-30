@@ -1,5 +1,5 @@
 description: Recall is an open-source flashcard app with FSRS spaced repetition. Compare running it on your own server with CyberHalla’s hosted service.
-signup: Create an account
+signup: Create a free account
 title: Remember what you learn.
 how: How it works
 login: Sign in
@@ -26,7 +26,7 @@ study:
         text: Rate how easily you remembered the answer. The FSRS algorithm uses your rating to schedule the next review.
 options:
     title: Where to run Recall
-    preparing: You can install the open-source app for free on your own server. Registration for the hosted service is currently closed.
+    preparing: You can install the open-source app for free on your own server.
     live: You can install the open-source app for free on your own server or use CyberHalla’s hosted service.
     feature: Feature
     self_hosted: On your own server
@@ -54,8 +54,24 @@ options:
             self_hosted: You manage updates on your server
             managed: CyberHalla manages them
 pricing: Plans
-plans: Plans and limits
-cards: cards, including archived cards
-free: Free
-paid: The price is shown before you confirm payment.
+plans: Plans and pricing
+cards: cards
+month: per month
 back: About Recall
+studyLink: Study
+current: Your plan
+included: Included in your plan
+ask: Request
+signinUpgrade: Sign in to request
+manage: Manage subscription
+manual: To request Plus or Pro, sign in and send an email request. There is no charge and your plan stays the same.
+manualSigned: We will email the Recall team your account address and the requested plan. There is no charge and your plan stays the same.
+unavailable: Upgrade requests are currently closed.
+summary: All plans include decks, Markdown cards and scheduled reviews. Archived cards count toward your limit.
+status:
+    invite: Free accounts are currently available by invitation only.
+    closed: Free account registration is currently closed.
+feedback:
+    sent: Request sent. We will reply to your account email.
+    failed: We could not send your request. Please try again later.
+    limited: Too many requests. Please try again in an hour.

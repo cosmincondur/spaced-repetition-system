@@ -35,6 +35,7 @@
     </section>
     <section class="panel stack">
         <h2>Account</h2><p>{{ app.user.userIdentifier }}</p>
+        {% if hosted %}<a href="{{ path('hosted_pricing') }}" data-turbo="false">Plans and upgrades</a>{% endif %}
         {% if billingEnabled %}<a href="{{ path('billing') }}">Manage subscription</a>{% endif %}
         {% include 'security/logout.html.twig' %}
         {% if retirementEnabled %}

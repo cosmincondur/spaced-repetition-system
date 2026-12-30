@@ -14,6 +14,16 @@ final class BillingConfig
             && '1' === getenv('RECALL_BILLING_ENABLED', true);
     }
 
+    public function upgradeRecipient(): ?string
+    {
+        if (DeploymentMode::Hosted !== DeploymentMode::fromEnvironment() || $this->enabled()) {
+            return null;
+        }
+        $recipient = getenv('RECALL_UPGRADE_EMAIL', true);
+
+        return filter_var($recipient, FILTER_VALIDATE_EMAIL) ?: null;
+    }
+
     public function live(): bool
     {
         return '1' === getenv('RECALL_BILLING_LIVE', true);

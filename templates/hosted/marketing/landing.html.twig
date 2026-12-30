@@ -1,4 +1,5 @@
 {% set locale = app.request.locale %}
+{% set publicRegistration = registration == 'public' %}
 {% set page = pricing ? 'hosted_pricing' : 'hosted_landing' %}
 {% set english = url(page, {_locale: 'en'}) %}
 {% set romanian = url(page, {_locale: 'ro'}) %}
@@ -37,40 +38,33 @@
         {% endif %}
         <a class="section" href="#options">{{ copy.compare }}</a>
         {% if locale == 'ro' %}
-            <a lang="en" hreflang="en" href="{{ english }}">English</a>
+            <a lang="en" hreflang="en" href="{{ english }}?lang=en">English</a>
         {% else %}
             <a lang="ro" hreflang="ro" href="{{ romanian }}">Română</a>
         {% endif %}
-        <a class="button" href="{{ path('login') }}">{{ copy.login }}</a>
+        {% if current %}
+            <a class="button" href="{{ path('hosted_review') }}">{{ copy.studyLink }}</a>
+        {% else %}
+            <a class="button" href="{{ path('login') }}">{{ copy.login }}</a>
+        {% endif %}
     </nav>
 </header>
 <main>
-    {% if pricing %}
-    <section class="wrap plans">
-        <h1>{{ copy.plans }}</h1>
-        {% for plan in plans %}
-            <h2>{{ plan.name == 'Free' ? copy.free : plan.name }}</h2>
-            <p>{{ plan.limit }} {{ copy.cards }}</p>
-        {% endfor %}
-        {% if plans|length > 1 %}<p>{{ copy.paid }}</p>{% endif %}
-        {% if publicRegistration and not is_granted('IS_AUTHENTICATED_FULLY') %}
-            <div class="actions"><a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} →</a></div>
-        {% endif %}
-    </section>
-    {% else %}
+    {% if not pricing %}
     <section class="wrap hero">
         <div>
             <p class="label">{{ copy.category }}</p>
             <h1>{{ copy.title }}</h1>
             <p class="intro">{{ copy.intro }}</p>
             <div class="actions">
-                {% if publicRegistration and not is_granted('IS_AUTHENTICATED_FULLY') %}
+                {% if publicRegistration and not current %}
                     <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} <span aria-hidden="true">→</span></a>
                 {% else %}
-                    <a class="button primary" href="#study">{{ copy.how }} <span aria-hidden="true">↓</span></a>
+                    <a class="button primary" href="#plans">{{ copy.pricing }} <span aria-hidden="true">↓</span></a>
                 {% endif %}
                 <a href="{{ source }}#run-locally">{{ copy.install }}</a>
             </div>
+            {% if not publicRegistration %}<p class="availability">{{ copy.status[registration] }}</p>{% endif %}
         </div>
         <div class="scene">
             <img class="hills" src="{{ asset('hills.svg') }}" alt="">
@@ -101,6 +95,7 @@
         </div>
     </section>
     {% endif %}
+    {% include 'hosted/marketing/plans.html.twig' %}
     <section id="options" class="wrap">
         <h2>{{ copy.options.title }}</h2>
         <p>{{ publicRegistration ? copy.options.live : copy.options.preparing }}</p>
@@ -124,7 +119,7 @@
             </tbody>
         </table>
         <div class="actions">
-            {% if publicRegistration and not is_granted('IS_AUTHENTICATED_FULLY') %}
+            {% if publicRegistration and not current %}
                 <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} <span aria-hidden="true">→</span></a>
             {% endif %}
             <a href="{{ source }}/blob/main/docs/PRODUCT.md">{{ copy.options.docs }}</a>

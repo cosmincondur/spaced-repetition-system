@@ -7,7 +7,6 @@ namespace App\Hosted\Accounts;
 use App\DeploymentMode;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Mailer\Mailer;
 
 #[AsCommand(name: 'app:hosted-mail:deliver', description: 'Deliver queued hosted account email and retry temporary failures')]
 final readonly class DeliverAccountMailCommand
@@ -25,7 +24,7 @@ final readonly class DeliverAccountMailCommand
         if ('closed' === $this->settings->registration() && !$this->settings->recovery()) {
             return Command::SUCCESS;
         }
-        $mailer = new Mailer($this->settings->transport());
+        $mailer = $this->settings->mailer();
         for ($count = 0; $count < 25 && $this->mail->deliverNext($mailer); ++$count) {
         }
 

@@ -7,6 +7,7 @@ namespace App\Hosted\Marketing;
 use App\DeploymentMode;
 use App\Hosted\Accounts\AccountSettings;
 use App\Hosted\Billing\BillingConfig;
+use App\Hosted\Billing\CardQuota;
 use App\Hosted\Billing\Plan;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,7 +16,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class LandingController extends AbstractController
 {
-    public function __invoke(Request $request, AccountSettings $accounts, BillingConfig $billing, bool $pricing = false): Response
+    public function __invoke(Request $request, AccountSettings $accounts, BillingConfig $billing, CardQuota $quota, bool $pricing = false): Response
     {
         if (DeploymentMode::Hosted !== DeploymentMode::fromEnvironment()) {
             throw $this->createNotFoundException();
@@ -28,8 +29,11 @@ final class LandingController extends AbstractController
 
         return $this->render('hosted/marketing/landing.html.twig', [
             'copy' => Yaml::parseFile(__DIR__.'/'.$language.'.yaml'),
-            'publicRegistration' => 'public' === $accounts->registration(),
-            'plans' => $billing->enabled() && $billing->live() ? Plan::cases() : [Plan::Free],
+            'plans' => Plan::cases(),
+            'registration' => $accounts->registration(),
+            'manual' => null !== $billing->upgradeRecipient(),
+            'stripe' => $billing->enabled() && $billing->live(),
+            'current' => $this->isGranted('IS_AUTHENTICATED_FULLY') ? $quota->planFor($this->getUser()->getId()) : null,
             'pricing' => $pricing,
         ]);
     }

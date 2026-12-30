@@ -1,17 +1,17 @@
 {% extends 'security/layout.html.twig' %}
-{% block title %}{{ registration ? 'Create an account' : 'Recover your account' }}{% endblock %}
+{% block title %}{{ registration ? (ro ? 'Creează un cont gratuit' : 'Create a free account') : (ro ? 'Recuperează contul' : 'Recover your account') }}{% endblock %}
 {% block form %}
 <h1>{{ block('title') }}</h1>
 {% if registration and retentionEnabled %}
-    <p id="retention-policy">Recall deletes your account and collection after six months without a sign-in. We'll email you 30 days and 7 days before the scheduled deletion. Signing in resets the six-month period.</p>
+    <p id="retention-policy">{% if ro %}Recall șterge contul și colecția după șase luni fără autentificare. Te anunțăm prin e-mail cu 30 și cu 7 zile înainte. Fiecare autentificare reîncepe perioada de șase luni.{% else %}Recall deletes your account and collection after six months without a sign-in. We'll email you 30 days and 7 days before the scheduled deletion. Signing in resets the six-month period.{% endif %}</p>
 {% endif %}
 <form method="post" class="stack" data-turbo="false"{% if registration and retentionEnabled %} aria-describedby="retention-policy"{% endif %}>
     <input type="hidden" name="_token" value="{{ csrf_token(registration ? 'hosted-register' : 'hosted-forgot-password') }}">
-    <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+    <label>{{ ro ? 'Adresa de e-mail' : 'Email address' }}<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
     {% if invitationRequired %}
-        <label>Invitation code<input name="invite" value="{{ invitation }}" autocomplete="off" maxlength="64" required></label>
+        <label>{{ ro ? 'Cod de invitație' : 'Invitation code' }}<input name="invite" value="{{ invitation }}" autocomplete="off" maxlength="64" required></label>
     {% endif %}
-    <button class="primary">Send email</button>
+    <button class="primary">{{ ro ? 'Trimite e-mailul' : 'Send email' }}</button>
 </form>
-<p><a href="{{ path('login') }}">Back to sign in</a></p>
+<p><a href="{{ path('login') }}">{{ ro ? 'Înapoi la autentificare' : 'Back to sign in' }}</a></p>
 {% endblock %}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controller\StudyController;
 use App\DeploymentMode;
+use App\Hosted\Billing\UpgradeRequestController;
 use App\Hosted\Marketing\LandingController;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
@@ -24,4 +25,7 @@ return static function (RoutingConfigurator $routes): void {
         ->controller(LandingController::class)
         ->defaults(['pricing' => true])
         ->methods(['GET']);
+    $routes->add('hosted_upgrade_request', ['en' => '/pricing/request', 'ro' => '/ro_RO/pricing/request'])
+        ->controller(UpgradeRequestController::class)
+        ->methods(['POST']);
 };

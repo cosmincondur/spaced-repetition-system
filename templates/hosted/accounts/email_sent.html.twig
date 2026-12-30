@@ -1,7 +1,7 @@
 {% extends 'security/layout.html.twig' %}
-{% block title %}Check your email{% endblock %}
+{% block title %}{{ ro ? 'Verifică e-mailul' : 'Check your email' }}{% endblock %}
 {% block form %}
-<h1>Check your email</h1>
-<p>If the address is eligible, you'll receive an email with the next step.</p>
-<p><a href="{{ path('login') }}">Back to sign in</a></p>
+<h1>{{ ro ? 'Verifică e-mailul' : 'Check your email' }}</h1>
+<p>{% if ro %}Dacă adresa este eligibilă, vei primi un e-mail cu următorul pas.{% else %}If the address is eligible, you'll receive an email with the next step.{% endif %}</p>
+<p><a href="{{ path('login') }}">{{ ro ? 'Înapoi la autentificare' : 'Back to sign in' }}</a></p>
 {% endblock %}

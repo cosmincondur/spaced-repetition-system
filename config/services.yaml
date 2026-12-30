@@ -30,3 +30,6 @@ services:
         arguments:
             $logger: '@app.auth_logger'
             $requireHttpsProxy: '%env(bool:REQUIRE_HTTPS_PROXY)%'
+    app.upgrade_mailer:
+        class: Symfony\Component\Mailer\Mailer
+        factory: ['@App\Hosted\Accounts\AccountSettings', 'mailer']
