@@ -1,0 +1,63 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f9f8f1; color: #173f35; font: 1rem/1.6 system-ui, sans-serif }
+.wrap { width: min(1120px, 90%); margin-inline: auto }
+header, footer, nav, .brand, .actions, .button { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 36px) }
+header, footer { padding-block: 24px; justify-content: space-between }
+header { border-bottom: 1px solid #d6ddd1 }
+footer { border-top: 1px solid #d6ddd1 }
+a, summary { color: #205948; font-weight: 600; text-underline-offset: .3em; cursor: pointer }
+a { text-decoration: none }
+a:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid #b6521f; outline-offset: 4px }
+.brand { font: bold 1.8rem Georgia, serif; gap: 10px; letter-spacing: -.05em }
+.button { border-radius: 40px; padding: 9px 22px; border: 1px solid #205948 }
+.primary { padding: 14px 25px; background: #205948; color: white; gap: 15px }
+.button:hover { background: #143e33; color: white; text-decoration: none }
+.actions { flex-wrap: wrap; margin-top: 32px }
+.hero { display: grid; grid-template-columns: 1fr 1fr; gap: 7%; align-items: center; padding-block: clamp(40px, 5vw, 78px) }
+h1, h2, h3, p { margin: 0 }
+h1, h2 { font: normal clamp(2.2rem, 4vw, 3.5rem)/1.07 Georgia, serif; letter-spacing: -.045em; text-wrap: balance }
+h1 { margin-block: 20px 24px; font-size: clamp(3.2rem, 6.6vw, 5.9rem) }
+h3 { font-size: 1.3rem; margin-block: 18px 8px; line-height: 1.25 }
+p, td { color: #425f55 }
+.intro { font-size: clamp(1.05rem, 1.5vw, 1.23rem); max-width: 46ch }
+.label { color: #316351; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .16em }
+.scene { isolation: isolate; position: relative; display: grid; place-items: center; min-height: clamp(420px, 43vw, 536px); padding: 140px 10% 70px; border-radius: 32px; overflow: hidden }
+.hills { object-fit: cover; position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+.card { width: 100%; padding: clamp(22px, 3vw, 38px); background: #fffef9; border-radius: 20px; box-shadow: 0 9px 0 -3px #edead9, 0 17px 0 -6px #b8cdbb, 0 25px 48px #163f3640 }
+.card h2 { font-size: clamp(1.8rem, 2.7vw, 2.4rem); margin-block: 18px 24px; letter-spacing: -.03em }
+details { border-top: 1px solid #dde2d8; padding-top: 16px }
+summary { width: fit-content }
+details p { margin-top: 12px }
+details:not([open]) span:last-child, details[open] span:first-child { display: none }
+.steps, #options { padding-block: clamp(52px, 6vw, 92px) }
+.steps { background: #163f36; color: #fffef9 }
+.steps p { color: #d3e2d9 }
+ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; margin: 44px 0 0; padding: 0; list-style: none }
+li { border-top: 1px solid #ffffff47; padding-top: 20px }
+li::before { content: counter(list-item, decimal-leading-zero); font: italic 1.6rem Georgia, serif; color: #f3d09b }
+#options p { margin-top: 16px }
+table { margin-top: 32px; border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; overflow-wrap: anywhere }
+th, td { padding: 17px; vertical-align: top; border-bottom: 1px solid #d6ddd1 }
+th:first-child { width: 23% }
+thead { background: #e4ecdf }
+.plans { padding-top: 40px }
+.plans h2 { font-size: 1.8rem; margin-block: 24px 8px }
+@media (max-width: 850px) {
+    nav .section { display: none }
+    .hero, ol { grid-template-columns: 1fr; gap: 36px }
+    .hero { max-width: 570px }
+    .scene { padding: 115px 7% 72px; min-height: 390px }
+    ol { gap: 24px }
+    h3 { margin-top: 10px }
+}
+@media (max-width: 560px) {
+    header { padding-block: 16px; gap: 8px }
+    .brand { font-size: 1.45rem; gap: 6px }
+    .brand img { width: 30px; height: auto }
+    nav { font-size: .875rem; gap: 10px; flex-wrap: wrap; justify-content: flex-end }
+    nav .button { padding: 9px 12px }
+    .actions { flex-direction: column; align-items: flex-start }
+    th, td { font-size: .85rem; padding: 12px 6px }
+    th:first-child { width: 26% }
+}

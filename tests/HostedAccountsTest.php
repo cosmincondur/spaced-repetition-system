@@ -79,12 +79,36 @@ final class HostedAccountsTest extends WebTestCase
     #[WithEnvironmentVariable('RECALL_DEPLOYMENT_MODE', 'hosted')]
     #[WithEnvironmentVariable('REQUIRE_HTTPS_PROXY', '1')]
     #[WithEnvironmentVariable('RECALL_PUBLIC_ORIGIN', 'https://hosted.example.invalid')]
+    #[WithEnvironmentVariable('RECALL_REGISTRATION_MODE', 'closed')]
+    public function testHostedLandingDoesNotOpenRegistrationOrStudy(): void
+    {
+        foreach (['/' => 'en', '/ro_RO' => 'ro', '/pricing' => 'en', '/ro_RO/pricing' => 'ro'] as $path => $lang) {
+            $this->client->request('GET', $path.'?utm_source=test');
+            self::assertResponseIsSuccessful();
+            self::assertSelectorExists('html[lang="'.$lang.'"]');
+            self::assertSelectorExists('link[rel="canonical"][href="https://hosted.example.invalid'.$path.'"]');
+            self::assertSelectorExists('a[href="/login"]');
+            self::assertSelectorNotExists('a[href="/register"]');
+            self::assertSelectorNotExists('form');
+        }
+        $this->client->request('GET', '/register');
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', '/study');
+        self::assertResponseRedirects('/login');
+    }
+
+    #[WithEnvironmentVariable('RECALL_DEPLOYMENT_MODE', 'hosted')]
+    #[WithEnvironmentVariable('REQUIRE_HTTPS_PROXY', '1')]
+    #[WithEnvironmentVariable('RECALL_PUBLIC_ORIGIN', 'https://hosted.example.invalid')]
     #[WithEnvironmentVariable('RECALL_REGISTRATION_MODE', 'invite')]
     #[WithEnvironmentVariable('RECALL_RECOVERY_ENABLED', '1')]
     #[WithEnvironmentVariable('RECALL_MAILER_DSN', 'smtp://localhost')]
     #[WithEnvironmentVariable('RECALL_MAIL_FROM', 'noreply@example.invalid')]
     public function testInvitationVerificationLoginAndReset(): void
     {
+        $this->client->request('GET', '/');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('a[href="/register"]');
         $service = self::getContainer()->get(HostedAccounts::class);
         $mail = self::getContainer()->get(AccountMail::class);
         $mailer = new class implements MailerInterface {
@@ -135,7 +159,9 @@ final class HostedAccountsTest extends WebTestCase
         self::assertResponseRedirects('/study', 303);
         $login = $this->db->fetchOne('SELECT last_login_at FROM app_user');
         self::assertNotNull($login);
-        $this->client->request('GET', '/study');
+        $this->client->request('GET', '/');
+        self::assertResponseRedirects('/study');
+        $this->client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('a.brand[href="/study"]');
         self::assertSelectorExists('nav a[aria-current="page"][href="/study"]');
@@ -164,7 +190,7 @@ final class HostedAccountsTest extends WebTestCase
     #[WithEnvironmentVariable('RECALL_RECOVERY_ENABLED', '1')]
     public function testAccountEndpointsAreInertInSelfHostedMode(): void
     {
-        foreach (['/register', '/forgot-password', '/verify-email/'.str_repeat('a', 64), '/reset-password/'.str_repeat('a', 64)] as $path) {
+        foreach (['/ro_RO', '/pricing', '/ro_RO/pricing', '/register', '/forgot-password', '/verify-email/'.str_repeat('a', 64), '/reset-password/'.str_repeat('a', 64)] as $path) {
             $this->client->request('GET', $path);
             self::assertResponseStatusCodeSame(404);
             $this->client->request('POST', $path);
@@ -183,7 +209,11 @@ final class HostedAccountsTest extends WebTestCase
     #[WithEnvironmentVariable('RECALL_MAIL_FROM', 'noreply@example.invalid')]
     public function testPublicRegistrationQueuesOnlyAHashedVerificationToken(): void
     {
-        $this->client->request('GET', '/register');
+        $this->client->request('GET', '/ro_RO');
+        self::assertSelectorTextContains('h1', 'Ține minte ce înveți.');
+        self::assertSelectorExists('details summary');
+        self::assertSelectorExists('a[href="/register"]');
+        $this->client->clickLink('Creează un cont');
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('input[name="invite"]');
         self::assertSelectorTextContains('#retention-policy', 'Signing in resets the six-month period.');

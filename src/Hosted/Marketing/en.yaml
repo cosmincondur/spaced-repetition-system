@@ -1,0 +1,61 @@
+description: Recall is an open-source flashcard app with FSRS spaced repetition. Compare running it on your own server with CyberHalla’s hosted service.
+signup: Create an account
+title: Remember what you learn.
+how: How it works
+login: Sign in
+category: Spaced repetition
+intro: Turn what you learn into short questions. Try to answer from memory, and Recall schedules your next review based on how hard it was to remember.
+install: Install on your server
+compare: Compare options
+example:
+    label: Example flashcard
+    question: What is spaced repetition?
+    reveal: Show answer
+    hide: Hide answer
+    answer: A way to revisit what you learn at different intervals. You review what you struggle to remember more often and what you recall easily less often.
+study:
+    title: How to study with Recall
+    create:
+        title: Create a card
+        text: Write a question and an answer in plain text or Markdown and add the card to a deck. You can also use code blocks.
+    answer:
+        title: Answer from memory
+        text: Start a review and try to answer before turning the card over. You can pick up where you left off on a computer, tablet or phone.
+    rate:
+        title: Rate how hard it was
+        text: Rate how easily you remembered the answer. The FSRS algorithm uses your rating to schedule the next review.
+options:
+    title: Where to run Recall
+    preparing: You can install the open-source app for free on your own server. Registration for the hosted service is currently closed.
+    live: You can install the open-source app for free on your own server or use CyberHalla’s hosted service.
+    feature: Feature
+    self_hosted: On your own server
+    managed: Hosted by CyberHalla
+    docs: Read the Recall documentation
+    rows:
+        study:
+            label: Reviews
+            self_hosted: Decks, Markdown cards and FSRS scheduling
+            managed: Decks, Markdown cards and FSRS scheduling
+        accounts:
+            label: Accounts
+            self_hosted: One owner account created during setup
+            managed: Individual accounts with verified email
+        images:
+            label: Images on cards
+            self_hosted: Image uploads supported
+            managed: Unavailable at launch
+        transfer:
+            label: JSON import and export
+            self_hosted: Collection, review history and images
+            managed: Collection and review history
+        operations:
+            label: Updates
+            self_hosted: You manage updates on your server
+            managed: CyberHalla manages them
+pricing: Plans
+plans: Plans and limits
+cards: cards, including archived cards
+free: Free
+paid: The price is shown before you confirm payment.
+back: About Recall

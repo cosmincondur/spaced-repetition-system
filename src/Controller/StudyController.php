@@ -20,7 +20,6 @@ use Symfony\Component\Uid\Uuid;
 #[Route(defaults: ['_recall_collection' => true])]
 final class StudyController extends AbstractController
 {
-    #[Route('/', name: 'review', methods: ['GET'])]
     #[Route('/study', name: 'hosted_review', methods: ['GET'])]
     public function review(Request $request, Decks $decks, ReviewQueue $queue): Response
     {

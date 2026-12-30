@@ -1,0 +1,139 @@
+{% set locale = app.request.locale %}
+{% set page = pricing ? 'hosted_pricing' : 'hosted_landing' %}
+{% set english = url(page, {_locale: 'en'}) %}
+{% set romanian = url(page, {_locale: 'ro'}) %}
+{% set canonical = url(page, {_locale: locale}) %}
+{% set source = 'https://github.com/cosmincondur/spaced-repetition-system' %}
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Recall · {{ pricing ? copy.plans : copy.title }}</title>
+    <meta name="description" content="{{ copy.description }}">
+    <link rel="canonical" href="{{ canonical }}">
+    <link rel="alternate" hreflang="en" href="{{ english }}">
+    <link rel="alternate" hreflang="ro" href="{{ romanian }}">
+    <link rel="alternate" hreflang="x-default" href="{{ english }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Recall · {{ pricing ? copy.plans : copy.title }}">
+    <meta property="og:description" content="{{ copy.description }}">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:locale" content="{{ locale == 'ro' ? 'ro_RO' : 'en_US' }}">
+    <meta name="theme-color" content="#f9f8f1">
+    <link rel="icon" href="{{ asset('mark.svg') }}">
+    <style nonce="{{ app.request.attributes.get('nonce') }}">{% include 'hosted/marketing/style.css.twig' %}</style>
+</head>
+<body>
+<header class="wrap">
+    <a class="brand" href="{{ path('hosted_landing') }}">
+        <img width="37" height="37" src="{{ asset('mark.svg') }}" alt="">Recall
+    </a>
+    <nav>
+        {% if pricing %}
+            <a href="{{ path('hosted_landing') }}">{{ copy.back }}</a>
+        {% else %}
+            <a href="{{ path('hosted_pricing') }}">{{ copy.pricing }}</a>
+        {% endif %}
+        <a class="section" href="#options">{{ copy.compare }}</a>
+        {% if locale == 'ro' %}
+            <a lang="en" hreflang="en" href="{{ english }}">English</a>
+        {% else %}
+            <a lang="ro" hreflang="ro" href="{{ romanian }}">Română</a>
+        {% endif %}
+        <a class="button" href="{{ path('login') }}">{{ copy.login }}</a>
+    </nav>
+</header>
+<main>
+    {% if pricing %}
+    <section class="wrap plans">
+        <h1>{{ copy.plans }}</h1>
+        {% for plan in plans %}
+            <h2>{{ plan.name == 'Free' ? copy.free : plan.name }}</h2>
+            <p>{{ plan.limit }} {{ copy.cards }}</p>
+        {% endfor %}
+        {% if plans|length > 1 %}<p>{{ copy.paid }}</p>{% endif %}
+        {% if publicRegistration and not is_granted('IS_AUTHENTICATED_FULLY') %}
+            <div class="actions"><a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} →</a></div>
+        {% endif %}
+    </section>
+    {% else %}
+    <section class="wrap hero">
+        <div>
+            <p class="label">{{ copy.category }}</p>
+            <h1>{{ copy.title }}</h1>
+            <p class="intro">{{ copy.intro }}</p>
+            <div class="actions">
+                {% if publicRegistration and not is_granted('IS_AUTHENTICATED_FULLY') %}
+                    <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} <span aria-hidden="true">→</span></a>
+                {% else %}
+                    <a class="button primary" href="#study">{{ copy.how }} <span aria-hidden="true">↓</span></a>
+                {% endif %}
+                <a href="{{ source }}#run-locally">{{ copy.install }}</a>
+            </div>
+        </div>
+        <div class="scene">
+            <img class="hills" src="{{ asset('hills.svg') }}" alt="">
+            <article class="card">
+                <p class="label">{{ copy.example.label }}</p>
+                <h2>{{ copy.example.question }}</h2>
+                <details>
+                    <summary>
+                        <span>{{ copy.example.reveal }}</span>
+                        <span>{{ copy.example.hide }}</span>
+                    </summary>
+                    <p>{{ copy.example.answer }}</p>
+                </details>
+            </article>
+        </div>
+    </section>
+    <section class="steps" id="study">
+        <div class="wrap">
+            <h2>{{ copy.study.title }}</h2>
+            <ol>
+                {% for step in ['create', 'answer', 'rate'] %}
+                    <li>
+                        <h3>{{ copy.study[step].title }}</h3>
+                        <p>{{ copy.study[step].text }}</p>
+                    </li>
+                {% endfor %}
+            </ol>
+        </div>
+    </section>
+    {% endif %}
+    <section id="options" class="wrap">
+        <h2>{{ copy.options.title }}</h2>
+        <p>{{ publicRegistration ? copy.options.live : copy.options.preparing }}</p>
+        <table aria-label="{{ copy.compare }}">
+            <thead>
+                <tr>
+                    <th scope="col">{{ copy.options.feature }}</th>
+                    <th scope="col">{{ copy.options.managed }}</th>
+                    <th scope="col">{{ copy.options.self_hosted }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for feature in ['study', 'accounts', 'images', 'transfer', 'operations'] %}
+                    {% set row = copy.options.rows[feature] %}
+                    <tr>
+                        <th scope="row">{{ row.label }}</th>
+                        <td>{{ row.managed }}</td>
+                        <td>{{ row.self_hosted }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="actions">
+            {% if publicRegistration and not is_granted('IS_AUTHENTICATED_FULLY') %}
+                <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} <span aria-hidden="true">→</span></a>
+            {% endif %}
+            <a href="{{ source }}/blob/main/docs/PRODUCT.md">{{ copy.options.docs }}</a>
+        </div>
+    </section>
+</main>
+<footer class="wrap">
+    <a href="https://cyberhalla.com{% if locale == 'ro' %}/ro_RO{% endif %}">CyberHalla</a>
+    <a href="{{ source }}">GitHub</a>
+</footer>
+</body>
+</html>

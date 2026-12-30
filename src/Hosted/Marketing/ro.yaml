@@ -1,0 +1,61 @@
+description: Recall este o aplicație open source cu carduri de studiu și repetiție spațiată prin FSRS. Compară instalarea pe propriul server cu găzduirea CyberHalla.
+signup: Creează un cont
+title: Ține minte ce înveți.
+how: Cum funcționează
+login: Intră în cont
+category: Repetiție spațiată
+intro: Transformă ce înveți în întrebări scurte. Încearcă să răspunzi din memorie, iar Recall îți programează următoarea recapitulare în funcție de cât de greu ți-a fost să îți amintești.
+install: Instalează pe serverul tău
+compare: Compară opțiunile
+example:
+    label: Exemplu de card
+    question: Ce este repetiția spațiată?
+    reveal: Arată răspunsul
+    hide: Ascunde răspunsul
+    answer: O metodă prin care revii la ce ai învățat la intervale diferite. Repeți mai des ce reții greu și mai rar ce îți amintești ușor.
+study:
+    title: Cum studiezi cu Recall
+    create:
+        title: Creezi un card
+        text: Scrii o întrebare și un răspuns în text sau Markdown și le adaugi într-un pachet. Poți folosi și blocuri de cod.
+    answer:
+        title: Răspunzi din memorie
+        text: Deschizi recapitularea și încerci să răspunzi înainte să întorci cardul. Poți continua de pe calculator, tabletă sau telefon.
+    rate:
+        title: Alegi cât de greu a fost
+        text: Evaluezi cât de ușor ți-ai amintit răspunsul. Algoritmul FSRS folosește evaluarea pentru a stabili când vei revedea cardul.
+options:
+    title: Unde rulezi Recall
+    preparing: Poți instala gratuit aplicația open source pe propriul server. Înscrierile pentru versiunea găzduită de CyberHalla sunt momentan închise.
+    live: Poți instala gratuit aplicația open source pe propriul server sau poți folosi serviciul găzduit de CyberHalla.
+    feature: Funcție
+    self_hosted: Pe serverul tău
+    managed: Găzduit de CyberHalla
+    docs: Vezi documentația Recall
+    rows:
+        study:
+            label: Studiu
+            self_hosted: Pachete, carduri Markdown și programare FSRS
+            managed: Pachete, carduri Markdown și programare FSRS
+        accounts:
+            label: Conturi
+            self_hosted: Un singur cont creat la instalare
+            managed: Conturi individuale cu e-mail verificat
+        images:
+            label: Imagini pe carduri
+            self_hosted: Poți încărca imagini
+            managed: Indisponibile la lansare
+        transfer:
+            label: Import și export JSON
+            self_hosted: Colecție, istoric și imagini
+            managed: Colecție și istoric
+        operations:
+            label: Actualizări
+            self_hosted: Le gestionezi pe serverul tău
+            managed: Le gestionează CyberHalla
+pricing: Planuri
+plans: Planuri și limite
+cards: carduri, inclusiv cele arhivate
+free: Gratuit
+paid: Prețul apare înainte de confirmarea plății.
+back: Despre Recall

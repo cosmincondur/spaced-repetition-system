@@ -28,6 +28,8 @@ security:
                 target: login
                 enable_csrf: true
     access_control:
+        - { route: hosted_landing, roles: PUBLIC_ACCESS }
+        - { route: hosted_pricing, roles: PUBLIC_ACCESS }
         - { path: '^/(login|health|logout)$', roles: PUBLIC_ACCESS }
         - { path: '^/(register|verify-email|forgot-password|reset-password)(/|$)', roles: PUBLIC_ACCESS }
         - { path: '^/billing/webhook$', roles: PUBLIC_ACCESS }

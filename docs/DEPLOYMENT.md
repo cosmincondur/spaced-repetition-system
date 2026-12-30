@@ -122,9 +122,15 @@ Compose selects the production stage of the Dockerfile. Keep the image's default
 
 Production Compose sets `REQUIRE_HTTPS_PROXY=1`. Symfony returns HTTP 503 before starting a session if the peer is untrusted, HTTPS is missing or the client IP resolves to the proxy itself. The app log includes the immediate peer so you can compare it against the Docker inspection. Verify ownership before trusting an IP. The internal /health check remains accessible over HTTP. The local Compose override disables this requirement for development on localhost.
 
-## Hosted study URL
+## Hosted landing and study URLs
 
-Hosted sign-in, deck selection and ratings use `/study`. If a separate site serves the public homepage, send only its exact landing paths to that site. Keep `/study`, `/login`, `/register`, account links, assets, health checks and all other application paths on the Recall service. Preserve the configured HTTPS origin. Self-hosted study stays at `/`.
+Use one HTTPS domain for the entire Recall service. The hosted homepage serves English at `/` and Romanian at `/ro_RO`. Plan limits appear at `/pricing` and `/ro_RO/pricing`. The app uses local assets. No separate website deployment or marketing variable is required.
+
+The landing page links to `/login` and shows `/register` only with `RECALL_REGISTRATION_MODE=public`. Test email delivery first. Invite links continue to work in invite mode. The free card allowance comes from the same plan as the quota check. Paid plans are listed only with billing enabled in live mode.
+
+Hosted sign-in, deck selection and ratings use `/study`. Signed-in visitors to the homepage go there too. Self-hosted study stays at `/` behind authentication. Marketing routes are absent from the self-hosted router.
+
+When moving from a separate website, deploy Recall first and confirm the hosted plan page works. Then remove any proxy overrides for the landing paths. Verify both languages, sign-in, and registration when enabled.
 
 ## Sign-in checks after deployment (single owner)
 
