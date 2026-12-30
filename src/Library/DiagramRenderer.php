@@ -13,7 +13,10 @@ final class DiagramRenderer implements NodeRendererInterface
 {
     public const INVALID_SOURCE = 'Enter up to 20 connections, using a supported connector and labels of up to 80 characters.';
 
-    private const RELATION = '/^(.+?)\s+(---|\.\.\.|-->>|--\|>|-->|\.\.>>|\.\.\|>|\.\.>)\s+(.+)$/u';
+    // The label bounds are part of the pattern, not just a post-match check: an unbounded
+    // first label backtracks quadratically on long runs of spaces (a stored ReDoS, e.g.
+    // "a" + 200k spaces + "b" took ~52s), while a match past 80 characters is rejected anyway.
+    private const RELATION = '/^(.{1,80}?)\s+(---|\.\.\.|-->>|--\|>|-->|\.\.>>|\.\.\|>|\.\.>)\s+(.{1,80})$/u';
 
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): ?string
     {
@@ -26,6 +29,12 @@ final class DiagramRenderer implements NodeRendererInterface
 
     public function renderSource(string $source): ?string
     {
+        // Defence in depth: 20 valid lines need at most ~3.4k characters, so a larger
+        // source is never a diagram. The preview endpoint already caps at 16384, but
+        // stored cards reach this renderer through Markdown without that cap.
+        if (strlen($source) > 20000) {
+            return null;
+        }
         $lines = preg_split('/\R/u', trim($source), 21, PREG_SPLIT_NO_EMPTY);
         if (!$lines || count($lines) > 20) {
             return null;
