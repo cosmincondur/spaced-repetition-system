@@ -10,13 +10,14 @@
     <link rel="stylesheet" href="{{ asset('vendor/app.css') }}">
     {{ importmap('app', {nonce: app.request.attributes.get('nonce')}) }}
 </head>
+{% set reviewRoute = enum('App\\DeploymentMode').reviewRoute() %}
 {% set signed = is_granted('IS_AUTHENTICATED_FULLY') %}
 <body data-controller="workspace" data-action="keydown@window->workspace#shortcut" class="{{ signed ? '' : 'guest' }}">
 <header>
-    <a class="brand" href="{{ path(signed ? 'review' : 'login') }}"><img src="{{ asset('mark.svg') }}" width="36" height="36" alt="">Recall</a>
+    <a class="brand" href="{{ path(signed ? reviewRoute : 'login') }}"><img src="{{ asset('mark.svg') }}" width="36" height="36" alt="">Recall</a>
     {% if signed %}
     <nav aria-label="Main">
-        {% for route,label in {review:'Review',decks:'Decks',card_edit:'Add card',cards:'Cards',statistics:'Stats',settings:'Settings'} %}
+        {% for route,label in {(reviewRoute):'Review',decks:'Decks',card_edit:'Add card',cards:'Cards',statistics:'Stats',settings:'Settings'} %}
             <a href="{{ path(route) }}" class="nav-{{ route }}" {% if app.current_route == route %}aria-current="page"{% endif %}>
                 {% if route == 'card_edit' %}<span aria-hidden="true">+</span>{% endif %}{{ label }}
             </a>

@@ -122,7 +122,11 @@ Compose selects the production stage of the Dockerfile. Keep the image's default
 
 Production Compose sets `REQUIRE_HTTPS_PROXY=1`. Symfony returns HTTP 503 before starting a session if the peer is untrusted, HTTPS is missing or the client IP resolves to the proxy itself. The app log includes the immediate peer so you can compare it against the Docker inspection. Verify ownership before trusting an IP. The internal /health check remains accessible over HTTP. The local Compose override disables this requirement for development on localhost.
 
-## Sign-in checks after deployment
+## Hosted study URL
+
+Hosted sign-in, deck selection and ratings use `/study`. If a separate site serves the public homepage, send only its exact landing paths to that site. Keep `/study`, `/login`, `/register`, account links, assets, health checks and all other application paths on the Recall service. Preserve the configured HTTPS origin. Self-hosted study stays at `/`.
+
+## Sign-in checks after deployment (single owner)
 
 In a fresh private window, open the HTTPS site and sign in once. In the browser's Network panel, expect `POST /login` to return 303 with `Location: /2fa`, then `POST /2fa/check` to return 303 with `Location: /`. Both destinations should load with 200 without a manual refresh. Keep request bodies, cookies and verification codes private.
 

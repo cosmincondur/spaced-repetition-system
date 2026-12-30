@@ -21,7 +21,7 @@ final class SecurityController extends AbstractController
             return $this->redirectToRoute('two_factor');
         }
         if ($this->isGranted('IS_AUTHENTICATED_FULLY')) {
-            return $this->redirectToRoute('review');
+            return $this->redirectToRoute(DeploymentMode::reviewRoute());
         }
 
         return $this->render('security/login.html.twig', [

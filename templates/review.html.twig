@@ -4,7 +4,7 @@
     <div class="heading">
         <h1>Review</h1>
         {% if decks %}
-        <form class="row" method="get" action="{{ path('review') }}">
+        <form class="row" method="get" action="{{ path(reviewRoute) }}">
             <select aria-label="Deck to review" name="deck" data-action="change->study#switchDeck">
                 <option value="">All decks</option>
                 {% include 'options.html.twig' with {selected:scope} %}

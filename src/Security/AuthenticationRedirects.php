@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\DeploymentMode;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,7 +34,7 @@ final class AuthenticationRedirects implements AccessDeniedHandlerInterface
         // Security generates absolute URLs. Keep the browser's HTTPS origin behind a TLS proxy.
         $request = $event->getRequest();
         $origin = $request->getSchemeAndHttpHost();
-        foreach (['login', 'two_factor', 'review'] as $route) {
+        foreach (['login', 'two_factor', DeploymentMode::reviewRoute()] as $route) {
             $path = $this->urls->generate($route);
             if ($response->getTargetUrl() === $origin.$path) {
                 $response->setTargetUrl($path);
@@ -51,7 +52,7 @@ final class AuthenticationRedirects implements AccessDeniedHandlerInterface
         // An old verification page can be submitted after this session has completed 2FA.
         if (in_array($request->attributes->get('_route'), ['two_factor', 'two_factor_check'], true)
             && $this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
-            return new RedirectResponse($this->urls->generate('review'), Response::HTTP_SEE_OTHER);
+            return new RedirectResponse($this->urls->generate(DeploymentMode::reviewRoute()), Response::HTTP_SEE_OTHER);
         }
 
         return null;

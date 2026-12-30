@@ -132,11 +132,15 @@ final class HostedAccountsTest extends WebTestCase
 
         $this->client->request('GET', '/login');
         $this->client->submitForm('Sign in', ['_username' => $address, '_password' => $password]);
-        self::assertResponseRedirects('/', 303);
+        self::assertResponseRedirects('/study', 303);
         $login = $this->db->fetchOne('SELECT last_login_at FROM app_user');
         self::assertNotNull($login);
-        $this->client->request('GET', '/');
+        $this->client->request('GET', '/study');
         self::assertResponseIsSuccessful();
+        self::assertSelectorExists('a.brand[href="/study"]');
+        self::assertSelectorExists('nav a[aria-current="page"][href="/study"]');
+        $this->client->request('GET', '/login');
+        self::assertResponseRedirects('/study');
         self::assertSame($login, $this->db->fetchOne('SELECT last_login_at FROM app_user'));
 
         $this->client->request('GET', '/forgot-password');
@@ -151,7 +155,7 @@ final class HostedAccountsTest extends WebTestCase
         self::assertResponseRedirects('/login', 303);
         self::assertSame(1, $this->db->fetchOne('SELECT session_version FROM app_user'));
         self::getContainer()->get(EntityManagerInterface::class)->clear();
-        $this->client->request('GET', '/');
+        $this->client->request('GET', '/study');
         self::assertResponseRedirects('/login');
     }
 

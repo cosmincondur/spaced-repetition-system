@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\DeploymentMode;
 use App\Library\Cards;
 use App\Library\Decks;
 use App\Review\ReviewQueue;
@@ -20,9 +21,13 @@ use Symfony\Component\Uid\Uuid;
 final class StudyController extends AbstractController
 {
     #[Route('/', name: 'review', methods: ['GET'])]
+    #[Route('/study', name: 'hosted_review', methods: ['GET'])]
     public function review(Request $request, Decks $decks, ReviewQueue $queue): Response
     {
         $scope = $request->query->getString('deck') ?: null;
+        if ($request->attributes->get('_route') !== DeploymentMode::reviewRoute()) {
+            return $this->redirectToRoute(DeploymentMode::reviewRoute(), ['deck' => $scope]);
+        }
         $list = $decks->options();
         if ($scope && !in_array($scope, array_column($list, 'id'), true)) {
             throw $this->createNotFoundException();
@@ -59,6 +64,6 @@ final class StudyController extends AbstractController
             $this->addFlash('info', 'This card has changed. No additional review was recorded.');
         }
 
-        return $this->redirectToRoute('review', ['deck' => $data->getString('deck') ?: null], 303);
+        return $this->redirectToRoute(DeploymentMode::reviewRoute(), ['deck' => $data->getString('deck') ?: null], 303);
     }
 }

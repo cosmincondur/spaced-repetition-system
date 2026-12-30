@@ -10,6 +10,7 @@ use Doctrine\DBAL\Connection;
 use Scheb\TwoFactorBundle\Security\Authentication\Token\TwoFactorTokenInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\DisabledException;
@@ -20,7 +21,7 @@ use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 
 final readonly class AccountAuthentication implements UserCheckerInterface
 {
-    public function __construct(private Connection $db, private TokenStorageInterface $tokens)
+    public function __construct(private Connection $db, private TokenStorageInterface $tokens, private UrlGeneratorInterface $urls)
     {
     }
 
@@ -73,6 +74,6 @@ final readonly class AccountAuthentication implements UserCheckerInterface
 
             return;
         }
-        $event->setResponse(new RedirectResponse('/', 303));
+        $event->setResponse(new RedirectResponse($this->urls->generate(DeploymentMode::reviewRoute()), 303));
     }
 }
