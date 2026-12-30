@@ -6,12 +6,16 @@ namespace App\Hosted\Marketing;
 
 use App\DeploymentMode;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 final readonly class HostedLanguage
 {
+    private const COOKIE = 'recall_language';
+
     public function __construct(private UrlGeneratorInterface $urls)
     {
     }
@@ -29,29 +33,41 @@ final readonly class HostedLanguage
             return;
         }
 
-        $session = $request->getSession();
-        if ($page && 'ro' === $request->getLocale()) {
-            $session->set('recall_language', 'ro');
-
-            return;
-        }
-
-        $english = $page && 'en' === $request->query->get('lang');
-        if ($english) {
-            $session->set('recall_language', 'en');
-        }
+        // Keep anonymous landing visits out of server-side session storage.
+        $choice = $request->cookies->get(self::COOKIE);
         $default = 'RO' === $request->headers->get('CF-IPCountry') ? 'ro' : 'en';
-        $language = $session->get('recall_language', $default);
+        $language = in_array($choice, ['ro', 'en'], true) ? $choice : $default;
         if (!$page) {
             $request->setLocale($language);
 
             return;
+        }
+        if ('ro' === $request->getLocale()) {
+            if ('ro' !== $choice) {
+                $request->attributes->set('_remember_language', 'ro');
+            }
+
+            return;
+        }
+        $english = 'en' === $request->query->get('lang');
+        if ($english) {
+            $language = 'en';
+            $request->attributes->set('_remember_language', 'en');
         }
         if ($english || 'ro' === $language) {
             $url = $this->urls->generate($route, ['_locale' => $language]);
             $query = $request->query->all();
             unset($query['lang']);
             $event->setResponse(new RedirectResponse($url.($query ? '?'.http_build_query($query) : '')));
+        }
+    }
+
+    #[AsEventListener]
+    public function remember(ResponseEvent $event): void
+    {
+        $language = $event->getRequest()->attributes->get('_remember_language');
+        if ($event->isMainRequest() && null !== $language) {
+            $event->getResponse()->headers->setCookie(Cookie::create(self::COOKIE, $language)->withSecure(true));
         }
     }
 }

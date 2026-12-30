@@ -1,7 +1,7 @@
 <section class="wrap plans" id="plans">
     {% if pricing %}<h1>{{ copy.plans }}</h1>{% else %}<h2>{{ copy.plans }}</h2>{% endif %}
     <p class="intro">{{ copy.summary }}</p>
-    {% for status in app.flashes('upgrade') %}
+    {% for status in (current ? app.flashes('upgrade') : []) %}
         <p role="status" class="feedback {{ status }}">{{ copy.feedback[status] }}</p>
     {% endfor %}
     <div class="tiers">

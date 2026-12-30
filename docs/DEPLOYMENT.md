@@ -127,7 +127,7 @@ Production Compose sets `REQUIRE_HTTPS_PROXY=1`. Symfony returns HTTP 503 before
 
 Use one HTTPS domain for the entire Recall service. The hosted homepage serves English at `/` and Romanian at `/ro_RO`. Plan limits appear at `/pricing` and `/ro_RO/pricing`. The app uses local assets. No separate website deployment or marketing variable is required.
 
-On the first visit, Cloudflare’s `CF-IPCountry: RO` selects Romanian. Other or missing values default to English. A manual language choice takes precedence for the session, including sign-in and registration. The country hint has no effect on access control. Avoid caching these personalized pages and redirects at the proxy.
+On the first visit, Cloudflare’s `CF-IPCountry: RO` selects Romanian. Other or missing values default to English. A manual language choice takes precedence using a secure session cookie, including during sign-in and registration. The country hint has no effect on access control. Avoid caching these personalized pages and redirects at the proxy.
 
 The landing page, pricing page and login form offer free registration at `/register` when `RECALL_REGISTRATION_MODE=public`. Invite links continue to work in invite mode. All three plans are visible even when billing is off. [Plan](../src/Hosted/Billing/Plan.php) defines card limits and monthly USD prices. Free includes 100 cards, Plus costs $2 for 1,000 and Pro costs $5 for 10,000. Archived cards count toward the limit. Check the displayed prices against Stripe before enabling live checkout.
 

@@ -30,6 +30,7 @@ final class HostedAccountsTest extends WebTestCase
     {
         $this->client = self::createClient(server: [
             'HTTP_HOST' => 'hosted.example.invalid',
+            'HTTPS' => 'on',
             'REMOTE_ADDR' => '127.0.0.1',
             'HTTP_X_FORWARDED_FOR' => '192.0.2.11',
             'HTTP_X_FORWARDED_PROTO' => 'https',
@@ -90,6 +91,7 @@ final class HostedAccountsTest extends WebTestCase
             self::assertSelectorExists('a[href="/login"]');
             self::assertSelectorNotExists('a[href="/register"]');
             self::assertSelectorNotExists('form');
+            self::assertFalse($this->client->getRequest()->getSession()->isStarted());
             self::assertSelectorTextContains('#free', '$0');
             self::assertSelectorTextContains('#plus', '$2');
             self::assertSelectorTextContains('#pro', '$5');
