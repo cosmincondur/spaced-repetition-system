@@ -56,7 +56,7 @@ final class HostedAccountsTest extends WebTestCase
         $this->role = $this->schema.'_runtime';
         $this->db->executeStatement("CREATE ROLE $this->role NOLOGIN");
         $this->db->executeStatement("GRANT USAGE ON SCHEMA $this->schema TO $this->role");
-        $this->db->executeStatement("GRANT SELECT ON app_user TO $this->role");
+        $this->db->executeStatement("GRANT SELECT ON app_user, billing_account TO $this->role");
         $this->db->executeStatement("GRANT INSERT (id,email,password,encrypted_seed,backup_codes,is_owner,email_verified_at) ON app_user TO $this->role");
         $this->db->executeStatement("GRANT UPDATE (password, session_version, last_login_at) ON app_user TO $this->role");
         $this->db->executeStatement("GRANT SELECT, INSERT, UPDATE, DELETE ON deck, card, tag, card_tag, card_scheduling, review, progress_reset, hosted_account_token, hosted_account_mail TO $this->role");
