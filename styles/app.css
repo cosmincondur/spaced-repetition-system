@@ -28,8 +28,18 @@ nav a {color:var(--muted); padding:14px 3px; border-radius:12px}
 nav a[aria-current] {color:var(--link); background:var(--soft)}
 .nav-card_edit span {display:none}
 main {max-width:1060px; margin:auto; padding:1.2rem 5% 28px}
-.site-credit {padding:0 5% calc(7rem + env(safe-area-inset-bottom)); text-align:center; font-size:13px; color:var(--muted)}
-.guest .site-credit {padding-bottom:24px}
+.site-footer {max-width:1200px; margin-inline:auto; padding:0 5% calc(7rem + env(safe-area-inset-bottom)); font-size:14px; color:var(--muted)}
+.guest .site-footer {padding-bottom:24px}
+.site-footer-cols {display:grid; gap:28px; border-top:1px solid var(--edge); padding-top:32px}
+.site-footer-brand p {margin:0}
+.site-footer-name {font:bold 24px var(--serif); letter-spacing:-1px; color:var(--ink); margin:0 0 8px}
+.site-footer-links {display:grid; gap:9px; align-content:start; justify-items:start}
+.site-footer-links h2 {font:700 11px system-ui,sans-serif; letter-spacing:.13em; text-transform:uppercase; color:var(--ink); margin:0 0 5px}
+.site-footer-credit {border-top:1px solid var(--edge); margin:32px 0 0; padding-top:20px; text-align:center; font-size:13px}
+@media(min-width:800px) {
+    .site-footer {padding-inline:4%}
+    .site-footer-cols {grid-template-columns:2fr 1fr}
+}
 .study {max-width:760px; margin:auto}
 h1,h2,h3 {font-family:var(--serif); line-height:1.1; letter-spacing:-.04em}
 h1 {font-size:clamp(2rem,4vw,2.95rem)}
@@ -116,7 +126,7 @@ summary {padding:10px 0}
     .nav-card_edit {order:1}
     .nav-card_edit span {display:inline}
     main {padding:42px 4%}
-    .site-credit {padding-bottom:24px}
+    .site-footer {padding-bottom:24px}
     .entrance {grid-template-columns:45% 55%; min-height:570px}
     .entrance aside {height:100%}
     .entrance aside p {display:block; position:absolute; bottom:4%; left:11%; color:#fff9e6; font:40px/1 var(--serif); letter-spacing:-1.3px}

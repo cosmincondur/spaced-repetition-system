@@ -797,7 +797,7 @@ final class WorkflowTest extends WebTestCase
         $url = '/cards/edit?deck='.$deck;
         $page = $this->client->request('GET', $url);
         $token = $page->filter('form input[name="_token"]')->attr('value');
-        self::assertSelectorTextContains('footer', 'Made by CyberHalla');
+        self::assertSelectorTextContains('footer', 'A CyberHalla product');
 
         $this->client->request('POST', '/cards/diagram-preview', ['_token' => $token, 'source' => '<script> ..|> Controller']);
         self::assertResponseIsSuccessful();

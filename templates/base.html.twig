@@ -34,6 +34,28 @@
     {% endfor %}
     {% block body %}{% endblock %}
 </main>
-<footer class="site-credit">Made by <a href="https://cyberhalla.com/" data-turbo="false">CyberHalla</a></footer>
+<footer class="site-footer">
+    <div class="site-footer-cols">
+        <div class="site-footer-brand">
+            <p class="site-footer-name">Recall</p>
+            <p>Recall is an open-source flashcard app with FSRS spaced repetition.</p>
+        </div>
+        <div class="site-footer-links">
+            <h2>Product</h2>
+            {% if signed %}
+                <a href="{{ path(reviewRoute) }}">Review</a>
+            {% endif %}
+            {% if hosted %}
+                {# Literal paths: this layout can render on a kernel compiled for the other mode, where the hosted route names do not exist. #}
+                <a href="/">About Recall</a>
+                <a href="/pricing">Plans and pricing</a>
+            {% endif %}
+            {% if not signed %}
+                <a href="{{ path('login') }}">Sign in</a>
+            {% endif %}
+        </div>
+    </div>
+    <p class="site-footer-credit">© {{ 'now'|date('Y') }} Recall · <a href="https://cyberhalla.com/products?utm_source=recall&utm_medium=footer" data-turbo="false">A CyberHalla product</a></p>
+</footer>
 </body>
 </html>
