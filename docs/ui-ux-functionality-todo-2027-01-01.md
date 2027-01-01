@@ -37,15 +37,15 @@ task (rule adopted 2027-01-01).
   report file): Commit / Tests (exact command → pass/fail counts) /
   Changed files / Decisions needed (max 3) / Risks / not verified.
 
-> **Working-tree warning (orchestrator note, 2027-01-01):** before the
+> **Discarded Muse draft (owner decision, 2027-01-01):** before the
 > "Muse workers don't write code by default" rule reached this audit, the
-> Muse subagent had already drafted uncommitted changes for items R2, R3,
-> R5 and R6 in the Muse clone (21 modified files + 3 new files; a test run
-> on that draft gave 53 tests / 7 failures — the draft is NOT green and NOT
-> reviewed). Those changes are **not committed and not part of any brief's
-> baseline**. The main chat decides whether they are discarded or handed to
-> you as a starting draft. Until it says so, start from a clean checkout of
-> `main` and ignore any dirty working tree you find in the Muse clone.
+> Muse subagent had drafted uncommitted changes for items R2, R3, R5 and
+> R6 in the Muse clone (21 modified files + 3 new files; a test run on
+> that draft gave 53 tests / 7 failures — it was NOT green and NOT
+> reviewed). Condur decided the same day: **discard the whole draft**.
+> It was discarded (working tree restored, added files deleted); the
+> Muse clone is clean and every brief in this file applies in full,
+> from a clean checkout of `main`.
 
 ---
 
