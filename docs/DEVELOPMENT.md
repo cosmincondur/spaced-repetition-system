@@ -45,3 +45,16 @@ Use `docker compose logs --tail=80 app`, `docker compose ps` and `docker compose
 ## Browser verification
 
 Exercise the scenario in PRODUCT.md at desktop, tablet and phone widths. Include keyboard reveal and ratings, scrolling through long code, inspecting both sides of cards with diagrams and photos, light and dark themes, the study day boundary, suspend/resume and restoring an export to an empty instance. Open a card in two independent sessions and rate it twice. Only the first rating may be saved. Check that the network log contains no third-party requests. Keep test accounts synthetic.
+
+## Interface components
+
+The local Button adapts the Symfony UX Toolkit shadcn recipe to Recall’s
+own stylesheet. The toolkit is a development dependency. Twig Component
+renders the markup in both deployment modes without client-side scripts.
+EmptyState links to deck creation before the first deck exists, then to card
+creation when there are no active cards. A filtered search offers to clear
+filters instead. WorkflowTest covers these transitions and HostedAccountsTest
+checks that the sign-in link remains available when registration is closed.
+
+These presentation changes leave scheduling, storage, exports and recovery
+unchanged. To roll back, rebuild the previous revision with its own lockfile.

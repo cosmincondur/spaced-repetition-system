@@ -37,12 +37,10 @@
     </article>
     <p class="hint">Space to reveal · 1–4 to rate · E to edit</p>
     {% else %}
-    <section class="panel empty">
-        <img src="{{ asset('hills.svg') }}" alt="">
-        <h2>{{ decks ? 'Nothing due right now' : 'Start your collection' }}</h2>
-        <p>{{ decks ? 'New cards appear up to your daily limit. Scheduled cards return when due.' : 'Create your first deck to begin adding questions.' }}</p>
-        <a class="button primary" href="{{ decks ? path('card_edit', {deck:scope}) : path('deck_edit') }}">{{ decks ? 'Add card' : 'Create deck' }}</a>
-    </section>
+    <twig:EmptyState :title="decks ? 'Nothing due right now' : 'Start your collection'"
+        :description="decks ? 'New cards appear up to your daily limit. Scheduled cards return when due.' : 'Create your first deck to begin adding questions.'"
+        :href="decks ? path('card_edit', {deck:scope}) : path('deck_edit')"
+        :action="decks ? 'Add card' : 'Create deck'" />
     {% endif %}
 </div>
 {% endblock %}

@@ -861,9 +861,21 @@ final class WorkflowTest extends WebTestCase
             self::assertResponseRedirects('/');
         }
 
+        foreach (['/decks', '/cards'] as $path) {
+            $this->client->request('GET', $path);
+            self::assertSelectorExists('.empty a[data-slot="button"][href="/decks/edit"]');
+        }
+        $this->client->request('GET', '/statistics');
+        self::assertSelectorTextContains('main', 'No reviews yet.');
+        $this->client->request('GET', '/cards?q=0');
+        self::assertSelectorTextContains('main', 'Clear filters');
+        self::assertSelectorNotExists('.empty');
+
         $this->client->request('GET', '/decks/edit');
         $this->client->submitForm('Save deck', ['name' => 'PHP']);
         self::assertResponseRedirects('/decks', 303);
+        $this->client->request('GET', '/cards');
+        self::assertSelectorExists('.empty a[href="/cards/edit"]');
         $this->client->request('GET', '/cards/edit');
         $this->client->submitForm('Save card', ['question' => 'Example?', 'answer' => 'Answer']);
         self::assertResponseRedirects();

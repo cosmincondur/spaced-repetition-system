@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Cards{% endblock %}
 {% block body %}
-<div class="heading"><h1>Cards</h1><a class="button primary" href="{{ path('card_edit',{deck}) }}">+ Add card</a></div>
+<div class="heading"><h1>Cards</h1>{% if cards or deck %}<twig:Button as="a" :href="path('card_edit',{deck})">+ Add card</twig:Button>{% endif %}</div>
 <form class="filters" method="get">
     <input aria-label="Search cards" type="search" name="q" value="{{ query }}" placeholder="Search cards…">
     <select name="deck" aria-label="Filter by deck">
@@ -14,7 +14,7 @@
         {% endfor %}
     </select>
     <input name="tag" aria-label="Filter by tag" placeholder="Tag" value="{{ tag }}">
-    <button>Filter</button>
+    <button>Filter</twig:Button>
 </form>
 <div class="stack">
 {% for card in cards|slice(0,30) %}
@@ -30,7 +30,19 @@
         </details>
         {% if card.tags %}<p class="muted mt-3">{{ card.tags }}</p>{% endif %}
     </article>
-{% else %}<p>No matching cards. <a href="{{ path('cards') }}">Clear filters</a></p>{% endfor %}
+{% else %}
+    {% if page > 1 %}
+        <p>No more cards. <a href="{{ path('cards', app.request.query.all|merge({page:1})) }}">First page</a></p>
+    {% elseif query is not empty or deck or status is not empty or tag is not empty %}
+        <p>No matching cards. <a href="{{ path('cards') }}">Clear filters</a></p>
+    {% elseif decks %}
+        <twig:EmptyState title="No active cards" description="Add a question and its answer to a deck to start reviewing."
+            :href="path('card_edit')" action="Add card" />
+    {% else %}
+        <twig:EmptyState title="No cards yet" description="Create a deck first, then add your questions and answers."
+            :href="path('deck_edit')" action="Create deck" />
+    {% endif %}
+{% endfor %}
 </div>
 {% include 'pager.html.twig' with {more:cards|length > 30} %}
 {% endblock %}

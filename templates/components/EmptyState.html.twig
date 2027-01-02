@@ -1,0 +1,7 @@
+{%- props title, description, href, action -%}
+<section {{ attributes.defaults({class: 'panel empty'}) }}>
+    <img src="{{ asset('hills.svg') }}" alt="">
+    <h2>{{ title }}</h2>
+    <p>{{ description }}</p>
+    <twig:Button as="a" :href="href">{{ action }}</twig:Button>
+</section>

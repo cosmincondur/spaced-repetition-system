@@ -1,0 +1,10 @@
+{# Symfony UX Toolkit's shadcn Button, using Recall's local styles. #}
+{%- props as = 'button', variant = 'default' -%}
+{%- set tag = as == 'a' ? 'a' : 'button' -%}
+<{{ tag }} data-slot="button" data-variant="{{ variant }}"
+    {{ attributes.defaults({
+        class: variant == 'outline' ? 'button' : 'button primary',
+        type: tag == 'button' ? 'button' : false,
+    }) }}>
+    {%- block content %}{% endblock -%}
+</{{ tag }}>

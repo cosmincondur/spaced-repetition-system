@@ -146,8 +146,8 @@ summary {padding:10px 0}
 .card-side-tools details + details {border-top:1px solid var(--edge)}
 .card-side-tools details[open] {padding-bottom:10px}
 .card-side-tools label {margin-top:8px}
-.card-side-tools .remove-image {display:flex; align-items:center; gap:8px; min-height:44px}
-.remove-image input {width:18px; height:18px; margin:0}
+label:has(> input[type=checkbox]) {display:flex; align-items:center; gap:8px; min-height:44px}
+input[type=checkbox] {flex:none; width:19px; height:19px; padding:0; margin:0; accent-color:var(--leaf)}
 .diagram-editor [hidden] {display:none}
 .diagram-editor textarea {margin-block:6px; font-family:ui-monospace,monospace}
 .diagram-editor p {margin-block:8px; font-size:14px}
@@ -163,3 +163,8 @@ summary {padding:10px 0}
 .card-diagram li + li {margin-top:8px}
 .card-diagram svg {width:100%; height:auto; color:var(--link)}
 .diagram-node {background:var(--soft); border-radius:7px; padding:7px 4px; text-align:center; overflow-wrap:anywhere}
+@media(max-width:480px) {
+    .grades {grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+    .grades button {min-height:60px}
+    .question {padding-block:24px}
+}

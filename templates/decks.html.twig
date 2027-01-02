@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Decks{% endblock %}
 {% block body %}
-<div class="heading"><h1>Decks</h1><a class="button primary" href="{{ path('deck_edit') }}">+ New deck</a></div>
+<div class="heading"><h1>Decks</h1>{% if decks %}<twig:Button as="a" :href="path('deck_edit')">+ New deck</twig:Button>{% endif %}</div>
 <div class="grid md:grid-cols-2 gap-4">
 {% for item in decks %}
     <article class="panel stack">
@@ -9,14 +9,16 @@
         {% if item.description %}<p>{{ item.description }}</p>{% endif %}
         <p>{{ item.total }} cards · {{ item.fresh }} new · {{ item.due }} due</p>
         <div class="row">
-            <a class="button" href="{{ path(reviewRoute,{deck:item.id}) }}">Review</a>
+            <twig:Button as="a" variant="outline" :href="path(reviewRoute,{deck:item.id})">Review</twig:Button>
             <a href="{{ path('card_edit', {deck:item.id}) }}">Add card</a>
             <a href="{{ path('deck_edit',{parent:item.id}) }}">Subdeck</a>
             <a href="{{ path('deck_edit',{id:item.id}) }}">Edit</a>
         </div>
     </article>
 {% else %}
-    <p>Create a deck to organize questions by subject.</p>
+    <twig:EmptyState class="md:col-span-2" title="Create your first deck"
+        description="Group related cards in a deck so you can practice one subject at a time."
+        :href="path('deck_edit')" action="Create deck" />
 {% endfor %}
 </div>
 {% endblock %}

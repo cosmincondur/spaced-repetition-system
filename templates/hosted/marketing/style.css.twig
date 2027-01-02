@@ -76,3 +76,21 @@ thead { background: #e4ecdf }
     th, td { font-size: .85rem; padding: 12px 6px }
     th:first-child { width: 26% }
 }
+.button { min-height: 44px; justify-content: center; text-align: center }
+.hero .how { display: inline-flex; gap: 8px; align-items: center; min-height: 44px }
+.hero .actions { gap: 12px 24px; margin-top: 24px }
+summary { min-height: 44px; padding: 9px 0 }
+details { padding-top: 7px }
+@media (max-width: 560px) {
+    header { flex-wrap: wrap }
+    nav { flex: 1 1 100%; justify-content: space-between }
+    nav a { display: inline-flex; align-items: center; min-height: 44px }
+    .hero { padding-block: 26px; gap: 22px }
+    h1 { margin-block: 12px 16px; font-size: clamp(2.6rem, 11vw, 3.2rem) }
+    .hero .actions { flex-direction: row; align-items: center; gap: 6px 16px; margin-top: 18px }
+    .hero .button { padding: 11px 16px }
+    .scene { padding: 76px 5% 48px; min-height: 310px }
+    .card h2 { margin-block: 10px 16px }
+    #options .actions { align-items: stretch }
+    #options .actions a { text-align: center }
+}

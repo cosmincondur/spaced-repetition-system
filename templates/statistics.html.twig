@@ -25,7 +25,7 @@
     </section>
     <section class="panel md:col-span-2"><h2>Recall by deck</h2>
         <p class="muted">Share of reviews rated Hard, Good or Easy in the deck at the time of review.</p>
-        {% for row in performance %}<p class="line"><span>{{ row.path }} · {{ row.total }} reviews</span>{{ row.recalled }}%</p>{% endfor %}
+        {% for row in performance %}<p class="line"><span>{{ row.path }} · {{ row.total }} reviews</span>{{ row.recalled }}%</p>{% else %}<p>No reviews yet.</p>{% endfor %}
     </section>
     <section class="panel md:col-span-2"><h2>Review history</h2>
         {% for row in history|slice(0,30) %}

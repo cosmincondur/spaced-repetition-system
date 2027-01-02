@@ -43,9 +43,9 @@
             <a lang="ro" hreflang="ro" href="{{ romanian }}">Română</a>
         {% endif %}
         {% if current %}
-            <a class="button" href="{{ path('hosted_review') }}">{{ copy.studyLink }}</a>
+            <twig:Button as="a" variant="outline" :href="path('hosted_review')">{{ copy.studyLink }}</twig:Button>
         {% else %}
-            <a class="button" href="{{ path('login') }}">{{ copy.login }}</a>
+            <twig:Button as="a" variant="outline" :href="path('login')">{{ copy.login }}</twig:Button>
         {% endif %}
     </nav>
 </header>
@@ -58,11 +58,11 @@
             <p class="intro">{{ copy.intro }}</p>
             <div class="actions">
                 {% if publicRegistration and not current %}
-                    <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} <span aria-hidden="true">→</span></a>
+                    <twig:Button as="a" :href="path('hosted_register')">{{ copy.signup }} <span aria-hidden="true">→</span></twig:Button>
                 {% else %}
-                    <a class="button primary" href="#plans">{{ copy.pricing }} <span aria-hidden="true">↓</span></a>
+                    <twig:Button as="a" href="#plans">{{ copy.pricing }} <span aria-hidden="true">↓</span></twig:Button>
                 {% endif %}
-                <a href="{{ source }}#run-locally">{{ copy.install }}</a>
+                <a class="how" href="#study">{{ copy.how }} <span aria-hidden="true">↓</span></a>
             </div>
             {% if not publicRegistration %}<p class="availability">{{ copy.status[registration] }}</p>{% endif %}
         </div>
@@ -120,8 +120,9 @@
         </table>
         <div class="actions">
             {% if publicRegistration and not current %}
-                <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }} <span aria-hidden="true">→</span></a>
+                <twig:Button as="a" :href="path('hosted_register')">{{ copy.signup }} <span aria-hidden="true">→</span></twig:Button>
             {% endif %}
+            <a href="{{ source }}#run-locally">{{ copy.install }}</a>
             <a href="{{ source }}/blob/main/docs/PRODUCT.md">{{ copy.options.docs }}</a>
         </div>
     </section>

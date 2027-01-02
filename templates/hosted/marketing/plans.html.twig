@@ -16,19 +16,19 @@
                     <span>{{ copy.included }}</span>
                 {% elseif plan.value == 'free' %}
                     {% if publicRegistration %}
-                        <a class="button primary" href="{{ path('hosted_register') }}">{{ copy.signup }}</a>
+                        <twig:Button as="a" :href="path('hosted_register')">{{ copy.signup }}</twig:Button>
                     {% else %}
                         <p>{{ copy.status[registration] }}</p>
                     {% endif %}
                 {% elseif manual and current %}
                     <form method="post" action="{{ path('hosted_upgrade_request') }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('upgrade-request') }}">
-                        <button class="button primary" name="plan" value="{{ plan.value }}">{{ copy.ask }} {{ plan.name }}</button>
+                        <twig:Button type="submit" name="plan" :value="plan.value">{{ copy.ask }} {{ plan.name }}</twig:Button>
                     </form>
                 {% elseif stripe and current %}
-                    <a class="button" href="{{ path('billing') }}">{{ copy.manage }}</a>
+                    <twig:Button as="a" variant="outline" :href="path('billing')">{{ copy.manage }}</twig:Button>
                 {% elseif manual or stripe %}
-                    <a class="button" href="{{ path('login', {upgrade: plan.value}) }}">{{ copy.signinUpgrade }} {{ plan.name }}</a>
+                    <twig:Button as="a" variant="outline" :href="path('login', {upgrade: plan.value})">{{ copy.signinUpgrade }} {{ plan.name }}</twig:Button>
                 {% endif %}
             </article>
         {% endfor %}

@@ -88,7 +88,7 @@ final class HostedAccountsTest extends WebTestCase
             self::assertResponseIsSuccessful();
             self::assertSelectorExists('html[lang="'.$lang.'"]');
             self::assertSelectorExists('link[rel="canonical"][href="https://hosted.example.invalid'.$path.'"]');
-            self::assertSelectorExists('a[href="/login"]');
+            self::assertSelectorExists('nav a[data-slot="button"][href="/login"]');
             self::assertSelectorNotExists('a[href="/register"]');
             self::assertSelectorNotExists('form');
             self::assertFalse($this->client->getRequest()->getSession()->isStarted());
